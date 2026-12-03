@@ -75,11 +75,13 @@ func (r *fakeModelRepo) GetConfig(context.Context) (*ModelConfig, error) {
 	config := *r.config
 	return &config, nil
 }
+
 func (r *fakeModelRepo) SaveConfig(_ context.Context, config *ModelConfig) error {
 	copy := *config
 	r.config = &copy
 	return nil
 }
+
 func (r *fakeModelRepo) DeleteConfig(context.Context) error {
 	r.config = nil
 	return nil
@@ -175,9 +177,9 @@ func newChatTestUsecase(t *testing.T, cm ChatModel) *ChatUsecase {
 			APIKey:   "test-key",
 		}
 	}
-	return NewChatUsecase(NewModelUsecase(&RepoOptions{ModelRepo: configRepo}, fakeChatModelClient{}), fakeChatModelClient{
+	return NewChatUsecase(NewModelUsecase(&RepoOptions{ModelRepo: configRepo}, fakeChatModelClient{}), NewRoomUsecase(&RepoOptions{RoomRepo: repo, SessionStatsRepo: &fakeStatsRepo{}}, reg), fakeChatModelClient{
 		model: cm,
-	}, NewRoomUsecase(&RepoOptions{RoomRepo: repo, SessionStatsRepo: &fakeStatsRepo{}}, reg))
+	})
 }
 
 func userMessage(s string) []ChatMessage {

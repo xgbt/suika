@@ -43,19 +43,20 @@ type ChatMessage struct {
 // 再给出最终回答。
 type ChatUsecase struct {
 	model  *ModelUsecase
+	room   *RoomUsecase
 	client ChatModelClient
-	rooms  *RoomUsecase
 }
 
-func NewChatUsecase(model *ModelUsecase, client ChatModelClient, rooms *RoomUsecase) *ChatUsecase {
+func NewChatUsecase(model *ModelUsecase, room *RoomUsecase, client ChatModelClient) *ChatUsecase {
 	return &ChatUsecase{
 		model:  model,
+		room:   room,
 		client: client,
-		rooms:  rooms,
 	}
 }
 
 func (uc *ChatUsecase) newRunner(ctx context.Context) (*adk.Runner, error) {
+	// 获取模型配置，若失败或配置为空则返回不可用错误。
 	config, err := uc.model.GetConfig(ctx)
 	if err != nil {
 		return nil, err
@@ -63,14 +64,20 @@ func (uc *ChatUsecase) newRunner(ctx context.Context) (*adk.Runner, error) {
 	if config == nil {
 		return nil, ErrChatUnavailable
 	}
+
+	// 根据模型配置创建 ChatModel 实例，若失败则返回不可用错误。
 	cm, err := uc.client.New(ctx, config)
 	if err != nil {
 		return nil, ErrChatUnavailable.WithCause(err)
 	}
-	tools, err := newChatTools(uc.rooms)
+
+	// 根据房间信息创建可用的工具列表，若失败则返回错误。
+	tools, err := newChatTools(uc.room)
 	if err != nil {
 		return nil, err
 	}
+
+	// 根据工具配置创建 ChatModelAgent 实例，若失败则返回不可用错误。
 	agent, err := adk.NewChatModelAgent(ctx, &adk.ChatModelAgentConfig{
 		Name:        "suika_assistant",
 		Description: "Suika 素材助手",

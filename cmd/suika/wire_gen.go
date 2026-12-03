@@ -52,7 +52,7 @@ func wireApp(confServer *conf.Server, confData *conf.Data, recorder *conf.Record
 	accountService := service.NewAccountService(accountUsecase)
 	chatModelClient := data.NewChatModelClient()
 	modelUsecase := biz.NewModelUsecase(repoOptions, chatModelClient)
-	chatUsecase := biz.NewChatUsecase(modelUsecase, chatModelClient, roomUsecase)
+	chatUsecase := biz.NewChatUsecase(modelUsecase, roomUsecase, chatModelClient)
 	chatService := service.NewChatService(chatUsecase)
 	modelService := service.NewModelService(modelUsecase)
 	grpcServer := server.NewGRPCServer(confServer, roomService, accountService, chatService, modelService)
