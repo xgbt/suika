@@ -6,6 +6,7 @@
 package main
 
 import (
+	"io/fs"
 	"log/slog"
 
 	"suika/internal/biz"
@@ -18,7 +19,7 @@ import (
 	"github.com/google/wire"
 )
 
-// wireApp 初始化 Kratos 应用。
-func wireApp(*conf.Server, *conf.Data, *conf.Recorder, *slog.Logger) (*kratos.App, func(), error) {
+// wireApp 初始化 Kratos 应用；fs.FS 是由 HTTP 服务托管的前端页面，可为 nil。
+func wireApp(*conf.Server, *conf.Data, *conf.Recorder, *slog.Logger, fs.FS) (*kratos.App, func(), error) {
 	panic(wire.Build(server.ProviderSet, data.ProviderSet, biz.ProviderSet, service.ProviderSet, newApp))
 }

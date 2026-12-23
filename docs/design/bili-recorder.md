@@ -1202,7 +1202,7 @@ Go 依赖（go.mod 直接依赖）：`github.com/gorilla/websocket` v1.5.3
 fieldmask / fieldbehavior）、`go.uber.org/automaxprocs` v1.6.0、
 `google.golang.org/{protobuf,grpc}` 与 genproto googleapis/api；框架为
 `github.com/go-kratos/kratos/v3`（另有 contrib/otel 用于日志 trace
-属性提取）。Go 1.26.x。
+属性提取）。Go 1.27.x。
 
 前端依赖（web/，与 Go 构建无关）：React 19 / react-dom、Ant Design 6
 （antd + @ant-design/icons）、Vite 8、TypeScript 6；`npm install` +

@@ -34,7 +34,7 @@ Automated cutting and publishing workflows are not implemented.
 
 ## Requirements
 
-- Go 1.26+. The sqlite driver is pure Go, so cgo is not required.
+- Go 1.27+. The sqlite driver is pure Go, so the server build needs no cgo.
 - No external binaries: recording and the session merge are pure Go.
 - Node.js only if you want to run the web dashboard.
 
@@ -149,6 +149,31 @@ npm install
 npm run dev    # vite dev server, proxies /v1 -> http://localhost:8000
 ```
 
+
+## Desktop app
+
+The desktop build (Wails v3, `-tags desktop,production`) runs the backend on a
+random loopback port and shows the dashboard in a native window. Closing the
+window keeps recording in the background; quit from the tray menu (on Linux
+without a tray host, closing the window quits).
+
+```bash
+make desktop                              # package for this machine -> bin/desktop/
+bash build/package.sh windows amd64 arm64 # Windows cross-compiles from any host
+```
+
+macOS and Linux need cgo and must be built on that OS; Linux only for its own
+architecture (`libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev`).
+`.github/workflows/desktop.yml` builds all six targets, and a `v*` tag also
+publishes them as a GitHub Release.
+
+Requirements on the user's machine: macOS 13+; Windows with the WebView2
+runtime; Ubuntu 24.04+ / Debian 13+ or equivalent. The packages are not signed
+with a developer certificate, so macOS and Windows warn on first launch.
+
+Settings, database and `suika.log` live in `Suika/` under the user config
+directory. An optional `config.yaml` there can set `recorder.record_root` and
+`data.database.source`.
 
 ## Docker
 

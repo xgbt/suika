@@ -1,7 +1,7 @@
 # Repository Guidelines
 
 ## Project Structure & Module Organization
-Suika is a Go 1.26/Kratos v3 service for Bilibili room management and recording.
+Suika is a Go 1.27/Kratos v3 service for Bilibili room management and recording.
 
 - `api/<domain>/v1/`: protobuf contracts, error reasons, and generated bindings.
 - `cmd/suika/`: entrypoint and Wire assembly.

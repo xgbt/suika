@@ -23,6 +23,11 @@ api:
 build:
 	mkdir -p bin/ && go build -ldflags "-X main.Version=$(VERSION)" -o ./bin/ ./...
 
+.PHONY: desktop
+# package the desktop app for the host platform
+desktop:
+	bash build/package.sh $(shell go env GOOS) $(shell go env GOARCH)
+
 .PHONY: generate
 # generate
 generate:

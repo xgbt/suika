@@ -50,6 +50,7 @@ make all       # make api + make config + go generate (Wire) + go mod tidy
 make build     # build all packages into ./bin/
 
 go run ./cmd/suika -conf ./configs   # run locally (HTTP :8000, gRPC :9000)
+make desktop                         # package the desktop app (build/package.sh)
 
 go test -mod=mod ./...                                          # all tests
 go test -mod=mod ./internal/service/                            # one package
@@ -69,10 +70,12 @@ from `buf.gen.yaml` / `buf.gen.config.yaml`, so nothing besides `buf` and
 
 All direct `go build` / `go test` / `go vet` invocations pass `-mod=mod`;
 vendor mode is never used. The sqlite driver (`github.com/libtnb/sqlite`, on
-`modernc.org/sqlite`) is pure Go, so cgo is not needed and all six desktop
+`modernc.org/sqlite`) is pure Go, so the server build needs no cgo and all six
 targets (linux/windows/darwin × amd64/arm64) cross-compile with
 `CGO_ENABLED=0`; platform code lives in `_unix` / `_windows` / `_darwin`
-files. There are no external binary dependencies — recording and the
+files. The desktop build (`-tags desktop,production`, Wails v3,
+`cmd/suika/desktop.go`, embeds `web/dist`) does need cgo on macOS and Linux, so
+it is built natively by `.github/workflows/desktop.yml`. There are no external binary dependencies — recording and the
 session-end merge are pure Go, and the merge always runs at session finish
 (`recorder.merge_enabled` is deprecated and ignored). There is no
 `third_party/` directory — buf resolves googleapis from the BSR.
@@ -84,9 +87,9 @@ as their source.
 ## High-level architecture
 
 A Kratos app wired together only in `cmd/` via Wire:
-`wireApp(bc.Server, bc.Data, bc.Recorder, logger)` builds from four
+`wireApp(bc.Server, bc.Data, bc.Recorder, logger, assets)` builds from four
 ProviderSets — `server`, `service`, `biz`, `data` — plus `newApp`
-(main.go). Runtime config (`configs/config.yaml`, merged with any other
+(app.go; `assets` is the embedded web UI, nil outside the desktop build). Runtime config (`configs/config.yaml`, merged with any other
 yaml in the directory) is loaded and scanned into the generated
 `internal/conf` proto types. Three `transport.Server`s are started —
 HTTP, gRPC, and the recorder daemon (`server.Daemon`); the HTTP

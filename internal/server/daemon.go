@@ -47,7 +47,8 @@ func (d *Daemon) Start(ctx context.Context) error {
 	return nil
 }
 
-func (d *Daemon) Stop(ctx context.Context) error {
+// Stop 不理会 Kratos 的停机超时（那是给网络连接的），录制收尾以 stopWaitTimeout 为限。
+func (d *Daemon) Stop(context.Context) error {
 	if d.cancel == nil {
 		return nil
 	}
@@ -55,8 +56,6 @@ func (d *Daemon) Stop(ctx context.Context) error {
 	select {
 	case <-d.done:
 		log.Info("daemon stopped")
-	case <-ctx.Done():
-		log.Warn("daemon stop interrupted, continuing shutdown", "err", ctx.Err())
 	case <-time.After(stopWaitTimeout):
 		log.Warn("daemon stop timed out, continuing shutdown", "timeout", stopWaitTimeout)
 	}

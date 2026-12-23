@@ -8,6 +8,7 @@ package main
 
 import (
 	"github.com/go-kratos/kratos/v3"
+	"io/fs"
 	"log/slog"
 	"suika/internal/biz"
 	"suika/internal/conf"
@@ -22,8 +23,8 @@ import (
 
 // Injectors from wire.go:
 
-// wireApp 初始化 Kratos 应用。
-func wireApp(confServer *conf.Server, confData *conf.Data, recorder *conf.Recorder, logger *slog.Logger) (*kratos.App, func(), error) {
+// wireApp 初始化 Kratos 应用；fs.FS 是由 HTTP 服务托管的前端页面，可为 nil。
+func wireApp(confServer *conf.Server, confData *conf.Data, recorder *conf.Recorder, logger *slog.Logger, fsFS fs.FS) (*kratos.App, func(), error) {
 	dataData, cleanup, err := data.NewData(confData, recorder)
 	if err != nil {
 		return nil, nil, err
@@ -56,7 +57,7 @@ func wireApp(confServer *conf.Server, confData *conf.Data, recorder *conf.Record
 	sessionUsecase := biz.NewSessionUsecase(repoOptions, roomRegistry, storageGuard, desktop)
 	sessionService := service.NewSessionService(sessionUsecase)
 	grpcServer := server.NewGRPCServer(confServer, roomService, accountService, sessionService)
-	httpServer := server.NewHTTPServer(confServer, roomService, accountService, sessionService)
+	httpServer := server.NewHTTPServer(confServer, roomService, accountService, sessionService, fsFS)
 	liveClient := data.NewLiveClient(dataData)
 	recorderUsecase := biz.NewRecorderUsecase(recorder, roomRegistry, repoOptions, storageGuard, liveClient)
 	daemon := server.NewDaemon(recorderUsecase)

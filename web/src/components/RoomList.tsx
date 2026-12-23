@@ -23,6 +23,7 @@ import {
 import { roomsApi, LiveStatus, RecordStatus, StorageState } from '../api/rooms';
 import type { RecorderStorageStatus, Room } from '../api/rooms';
 import { formatBytes } from '../format';
+import { openExternal } from '../openExternal';
 import './RoomList.css';
 
 const { Text } = Typography;
@@ -227,7 +228,7 @@ export default function RoomList() {
   }
 
   function openRoomWithConfirm(roomID: number) {
-    window.open(`https://live.bilibili.com/${roomID}`, '_blank', 'noopener,noreferrer');
+    openExternal(`https://live.bilibili.com/${roomID}`);
   }
 
   const storageBlocked = storageStatus !== null && storageStatus.state !== StorageState.STORAGE_STATE_READY;

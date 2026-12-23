@@ -4,7 +4,8 @@
 *.exe~
 *.dll
 *.dylib
-cmd/suika
+/cmd/suika/suika
+*.syso
 
 # Test binary, built with `go test -c`
 *.test
