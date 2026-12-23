@@ -43,3 +43,4 @@ recordings/
 .idea/
 *.swp
 .winc/
+*.db
