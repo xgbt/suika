@@ -75,7 +75,8 @@ targets (linux/windows/darwin × amd64/arm64) cross-compile with
 `CGO_ENABLED=0`; platform code lives in `_unix` / `_windows` / `_darwin`
 files. The desktop build (`-tags desktop,production`, Wails v3,
 `cmd/suika/desktop.go`, embeds `web/dist`) does need cgo on macOS and Linux, so
-it is built natively by `.github/workflows/desktop.yml`. There are no external binary dependencies — recording and the
+Linux is built natively by `.github/workflows/desktop.yml` and macOS is built
+locally (`make desktop` / `make release-macos`). There are no external binary dependencies — recording and the
 session-end merge are pure Go, and the merge always runs at session finish
 (`recorder.merge_enabled` is deprecated and ignored). There is no
 `third_party/` directory — buf resolves googleapis from the BSR.

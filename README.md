@@ -159,13 +159,16 @@ without a tray host, closing the window quits).
 
 ```bash
 make desktop                              # package for this machine -> bin/desktop/
+bash build/package.sh darwin amd64 arm64  # both macOS architectures, on a Mac
 bash build/package.sh windows amd64 arm64 # Windows cross-compiles from any host
 ```
 
 macOS and Linux need cgo and must be built on that OS; Linux only for its own
 architecture (`libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev`).
-`.github/workflows/desktop.yml` builds all six targets, and a `v*` tag also
-publishes them as a GitHub Release.
+`.github/workflows/desktop.yml` builds Linux and Windows; macOS is built locally.
+On a `v*` tag, push the tag and run `make release-macos` on a Mac to build both
+macOS architectures and upload them to that GitHub Release alongside the Linux
+and Windows artifacts.
 
 Requirements on the user's machine: macOS 13+; Windows with the WebView2
 runtime; Ubuntu 24.04+ / Debian 13+ or equivalent. The packages are not signed

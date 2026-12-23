@@ -28,6 +28,11 @@ build:
 desktop:
 	bash build/package.sh $(shell go env GOOS) $(shell go env GOARCH)
 
+.PHONY: release-macos
+# build both macOS architectures locally and upload to the tag's GitHub Release
+release-macos:
+	bash build/release-macos.sh
+
 .PHONY: generate
 # generate
 generate:

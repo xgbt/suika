@@ -24,11 +24,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # darwin、linux 依赖 cgo；linux 各架构用原生机器，windows 交叉编译。
+          # linux 依赖 cgo，各架构用原生机器；windows 交叉编译。macOS 在本机构建，见 build/release-macos.sh。
           - { runner: ubuntu-24.04, os: linux, archs: amd64 }
           - { runner: ubuntu-24.04-arm, os: linux, archs: arm64 }
           - { runner: ubuntu-24.04, os: windows, archs: amd64 arm64 }
-          - { runner: macos-15, os: darwin, archs: amd64 arm64 }
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
@@ -62,7 +61,11 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - run: gh release create "$TAG" dist/* --repo "$REPO" --generate-notes
+      - run: |
+          gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$REPO" --verify-tag --generate-notes \
+            || gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1
+          gh release upload "$TAG" dist/* --repo "$REPO" --clobber
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
