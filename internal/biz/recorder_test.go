@@ -12,9 +12,9 @@ import (
 	"suika/internal/conf"
 )
 
-// sessionStatsStub 满足 RecorderRepo 内嵌的 SessionStatsRepo：决策树的测试
-// 替身都不关心写入进度，共用这一个空实现，避免每个替身各写一遍。
-type sessionStatsStub struct{}
+// sessionStatsStub 满足 RecorderRepo 内嵌的 SessionStatsRepo 与 SessionRepo：
+// 决策树的测试替身都不关心写入进度和历史场次，共用这一个空实现。
+type sessionStatsStub struct{ SessionRepo }
 
 func (sessionStatsStub) Stats(context.Context, int64) (*SessionStats, error) { return nil, nil }
 

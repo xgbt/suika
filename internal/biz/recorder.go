@@ -135,6 +135,8 @@ type LiveClient interface {
 // 只消费收窄后的 SessionStatsRepo。
 type RecorderRepo interface {
 	SessionStatsRepo
+	// 历史场次与录制共享磁盘布局和场次互斥，同样由一个实现提供。
+	SessionRepo
 
 	// PrepareSession 按"房间 + 开播时间" 创建/定位 目录和 meta.json。
 	PrepareSession(ctx context.Context, session *RecordingSession) error

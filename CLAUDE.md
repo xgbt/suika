@@ -308,6 +308,26 @@ QR login and stored in the sqlite `credentials` table — the only cookie source
 `EXPIRED`, `CONFIRMED`); expiry/scanned are normal outcomes, not errors.
 Platform failures map to `ERROR_REASON_UNAVAILABLE` (503).
 
+### Session API
+
+`SessionService` is defined in `api/session/v1/session.proto` and manages
+finished Session history (a Session still recording is invisible). There is no index table: `data/recorder` scans
+`meta.json` files on every query (`SessionRepo`, embedded in `RecorderRepo`).
+The session ID is the path of its `meta.json` relative to `record_root`,
+without the extension.
+
+| RPC | HTTP route | Purpose |
+|---|---|---|
+| `ListSessions` | `POST /v1/sessions/list` | Newest first; optional `room_id` / `status` filters, AIP pagination. |
+| `GetSession` | `POST /v1/sessions/get` | Files, sizes, duration, quality, path and errors. |
+| `DeleteSession` | `POST /v1/sessions/delete` | Delete all files of a session that is not merging. |
+| `RetryMerge` | `POST /v1/sessions/merge` | Merge a `PARTIAL` session in the background; refused while the room is live. |
+
+`GET /v1/sessions/file?id=&name=[&download=1]` is a plain HTTP handler
+(`SessionService.ServeFile`) serving only files listed by the session, with
+Range support. `PARTIAL` means the merge failed; `FAILED` means no video bytes
+on disk. There is no session lock: `meta.json` status is the only guard.
+
 
 ### Room message
 

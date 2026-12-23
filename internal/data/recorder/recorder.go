@@ -22,6 +22,7 @@ const defaultRecordRoot = "./recordings" // 默认录制目录
 // paths.go 会话布局与文件名派生、meta.go meta.json 的 schema 与读写、
 // recorder_pump.go 拉流写入循环、pump_monitor.go 下载速度采样与健康巡检、
 // segment.go 分段文件、初始化标签缓存与切分策略、
+// session.go 历史场次查询/删除/重试合并、
 // dedup.go CDN 循环吐流去重、stats.go 写入进度统计、merge.go 收尾合并。
 // meta.json 与合并产物共用的原子替换不在本包，由 internal/utils.WriteFileAtomic 提供。
 type recorderRepo struct {
@@ -136,7 +137,8 @@ func archiveMergedSession(lay sessionLayout, meta *sessionMeta) error {
 		}
 	}
 
-	var wallStart, wallEnd, tsStart, tsEnd int64
+	// 重连后流内时间戳会归零，时长须逐段累加而非取首尾差。
+	var wallStart, wallEnd, tsStart, duration int64
 	for i, seg := range meta.Segments {
 		if wallStart == 0 || seg.WallStart != 0 && seg.WallStart < wallStart {
 			wallStart = seg.WallStart
@@ -146,11 +148,11 @@ func archiveMergedSession(lay sessionLayout, meta *sessionMeta) error {
 		if i == 0 || seg.TsStart < tsStart {
 			tsStart = seg.TsStart
 		}
-		tsEnd = max(tsEnd, seg.TsEnd)
+		duration += seg.TsEnd - seg.TsStart
 	}
 	meta.Segments = []segmentMeta{{
 		Part: part, Video: videoName, Danmaku: danmuName,
-		WallStart: wallStart, WallEnd: wallEnd, TsStart: tsStart, TsEnd: tsEnd, Bytes: fi.Size(),
+		WallStart: wallStart, WallEnd: wallEnd, TsStart: tsStart, TsEnd: tsStart + duration, Bytes: fi.Size(),
 	}}
 	meta.MergedVideo = ""
 	meta.MergedDanmaku = ""
@@ -244,6 +246,11 @@ func (repo *recorderRepo) RecoverPending(ctx context.Context) error {
 			//（如旧版本遗留的转封装产物）时原样保留。
 			if sourcesOnDisk(lay, meta.Segments) {
 				log.Info("retrying failed merge", "path", path)
+				// 标记合并中，避免同时被手动重试或删除。
+				meta.Status = metaStatusMerging
+				if err := saveMeta(path, meta); err != nil {
+					log.Warn("recover: persist meta failed", "path", path, "err", err)
+				}
 				if err := repo.finalizeSession(ctx, lay, meta); err != nil {
 					log.Warn("recover: finalize failed", "path", path, "err", err)
 				}

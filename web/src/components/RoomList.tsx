@@ -22,17 +22,10 @@ import {
 } from '@ant-design/icons';
 import { roomsApi, LiveStatus, RecordStatus, StorageState } from '../api/rooms';
 import type { RecorderStorageStatus, Room } from '../api/rooms';
+import { formatBytes } from '../format';
 import './RoomList.css';
 
 const { Text } = Typography;
-
-function formatBytes(bytes: number): string {
-  if (!bytes) return '—';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
-}
 
 function formatSpeed(bytesPerSecond: number): string {
   if (!bytesPerSecond) return '—';

@@ -8,6 +8,7 @@ import "github.com/google/wire"
 type RepoOptions struct {
 	RoomRepo         RoomRepo
 	SessionStatsRepo SessionStatsRepo
+	SessionRepo      SessionRepo
 	RecorderRepo     RecorderRepo
 	CredentialRepo   CredentialRepo
 }
@@ -18,5 +19,6 @@ var ProviderSet = wire.NewSet(
 	NewRoomRegistry,
 	NewRecorderUsecase,
 	NewRoomUsecase,
+	NewSessionUsecase,
 	NewAccountUsecase,
 )

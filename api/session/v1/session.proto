@@ -1,0 +1,137 @@
+syntax = "proto3";
+
+package session.v1;
+
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "suika/api/session/v1;v1";
+
+// SessionService 管理录制完毕的历史场次（录制中的不可见）。文件内容经 HTTP
+// GET /v1/sessions/file?id=&name=[&download=1] 读取（支持 Range）。
+service SessionService {
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
+    option (google.api.http) = {
+      post: "/v1/sessions/list"
+      body: "*"
+    };
+  }
+
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {
+    option (google.api.http) = {
+      post: "/v1/sessions/get"
+      body: "*"
+    };
+  }
+
+  rpc DeleteSession(DeleteSessionRequest) returns (DeleteSessionResponse) {
+    option (google.api.http) = {
+      post: "/v1/sessions/delete"
+      body: "*"
+    };
+  }
+
+  // RetryMerge 重试合并失败场次，合并在后台进行。
+  rpc RetryMerge(RetryMergeRequest) returns (RetryMergeResponse) {
+    option (google.api.http) = {
+      post: "/v1/sessions/merge"
+      body: "*"
+    };
+  }
+}
+
+// SessionStatus 表示场次状态。
+enum SessionStatus {
+  // 未指定。
+  SESSION_STATUS_UNSPECIFIED = 0;
+  // 正在合并分段。
+  SESSION_STATUS_MERGING = 1;
+  // 录制并合并成功。
+  SESSION_STATUS_COMPLETED = 2;
+  // 尚未合并（合并失败），分段保留，可重试。
+  SESSION_STATUS_PARTIAL = 3;
+  // 没有可用的视频文件。
+  SESSION_STATUS_FAILED = 4;
+}
+
+// FileType 表示场次内文件的类型。
+enum FileType {
+  // 未指定。
+  FILE_TYPE_UNSPECIFIED = 0;
+  // FLV 视频。
+  FILE_TYPE_VIDEO = 1;
+  // 弹幕 JSONL。
+  FILE_TYPE_DANMAKU = 2;
+}
+
+message SessionFile {
+  string name = 1;
+  FileType type = 2;
+  string path = 3;
+  int64 size_bytes = 4;
+  // 视频时长（毫秒），弹幕文件或未知时为 0。
+  int64 duration_ms = 5;
+}
+
+message SessionError {
+  google.protobuf.Timestamp time = 1;
+  string stage = 2;
+  string message = 3;
+}
+
+message Session {
+  string id = 1;
+  int64 room_id = 2;
+  string streamer_name = 3;
+  string title = 4;
+  google.protobuf.Timestamp live_start_time = 5;
+  google.protobuf.Timestamp end_time = 6;
+  SessionStatus status = 7;
+  int32 quality_qn = 8;
+  string quality_desc = 9;
+  int64 duration_ms = 10;
+  // 全部现存文件的总字节数。
+  int64 size_bytes = 11;
+  // 场次文件所在目录。
+  string dir = 12;
+  repeated SessionFile files = 13;
+  repeated SessionError errors = 14;
+}
+
+message ListSessionsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+  optional int64 room_id = 3;
+  optional SessionStatus status = 4;
+}
+
+message ListSessionsResponse {
+  repeated Session sessions = 1;
+  string next_page_token = 2;
+}
+
+message GetSessionRequest {
+  string id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetSessionResponse {
+  Session session = 1;
+}
+
+message DeleteSessionRequest {
+  string id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message DeleteSessionResponse {
+  google.protobuf.Empty empty = 1;
+}
+
+message RetryMergeRequest {
+  string id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message RetryMergeResponse {
+  Session session = 1;
+}

@@ -1,21 +1,28 @@
 import { useState } from 'react';
 import { ConfigProvider, Layout, Typography, App as AntApp, Empty, Menu, theme } from 'antd';
 import type { MenuProps } from 'antd';
-import { ApartmentOutlined, VideoCameraFilled, VideoCameraOutlined } from '@ant-design/icons';
+import { ApartmentOutlined, HistoryOutlined, VideoCameraFilled, VideoCameraOutlined } from '@ant-design/icons';
 import zhCN from 'antd/locale/zh_CN';
 import RoomList from './components/RoomList';
+import SessionList from './components/SessionList';
 import AccountBar from './components/AccountBar';
 import './App.css';
 
 const { Header, Content, Sider } = Layout;
 const { Title } = Typography;
 
-type PageKey = 'recording' | 'workflow';
+const pageTitles = {
+  recording: '录制管理',
+  sessions: '录像历史',
+  workflow: '工作流',
+};
+
+type PageKey = keyof typeof pageTitles;
 
 const activePageStorageKey = 'suika.activePage';
 
 function isPageKey(key: string): key is PageKey {
-  return key === 'recording' || key === 'workflow';
+  return Object.hasOwn(pageTitles, key);
 }
 
 function getInitialPage(): PageKey {
@@ -81,6 +88,11 @@ function App() {
                   label: '录制管理'
                 },
                 {
+                  key: 'sessions',
+                  icon: <HistoryOutlined />,
+                  label: '录像历史'
+                },
+                {
                   key: 'workflow',
                   icon: <ApartmentOutlined />,
                   label: '工作流'
@@ -92,13 +104,17 @@ function App() {
           <Layout className="app-main">
             <Header className="app-header">
               <Title level={4} className="app-title">
-                {activePage === 'recording' ? '录制管理' : '工作流'}
+                {pageTitles[activePage]}
               </Title>
             </Header>
             <Content className="app-content-wrap">
               {activePage === 'recording' ? (
                 <div className="app-content-card">
                   <RoomList />
+                </div>
+              ) : activePage === 'sessions' ? (
+                <div className="app-content-card">
+                  <SessionList />
                 </div>
               ) : activePage === 'workflow' ? (
                 <div className="workflow-empty">

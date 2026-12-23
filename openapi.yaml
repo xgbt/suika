@@ -172,6 +172,79 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/room.v1.UpdateRoomResponse'
+    /v1/sessions/delete:
+        post:
+            tags:
+                - SessionService
+            operationId: SessionService_DeleteSession
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/session.v1.DeleteSessionRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/session.v1.DeleteSessionResponse'
+    /v1/sessions/get:
+        post:
+            tags:
+                - SessionService
+            operationId: SessionService_GetSession
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/session.v1.GetSessionRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/session.v1.GetSessionResponse'
+    /v1/sessions/list:
+        post:
+            tags:
+                - SessionService
+            operationId: SessionService_ListSessions
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/session.v1.ListSessionsRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/session.v1.ListSessionsResponse'
+    /v1/sessions/merge:
+        post:
+            tags:
+                - SessionService
+            description: RetryMerge 重试合并失败场次，合并在后台进行。
+            operationId: SessionService_RetryMerge
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/session.v1.RetryMergeRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/session.v1.RetryMergeResponse'
 components:
     schemas:
         account.v1.AccountInfo:
@@ -396,9 +469,135 @@ components:
             properties:
                 room:
                     $ref: '#/components/schemas/room.v1.Room'
+        session.v1.DeleteSessionRequest:
+            required:
+                - id
+            type: object
+            properties:
+                id:
+                    type: string
+        session.v1.DeleteSessionResponse:
+            type: object
+            properties: {}
+        session.v1.GetSessionRequest:
+            required:
+                - id
+            type: object
+            properties:
+                id:
+                    type: string
+        session.v1.GetSessionResponse:
+            type: object
+            properties:
+                session:
+                    $ref: '#/components/schemas/session.v1.Session'
+        session.v1.ListSessionsRequest:
+            type: object
+            properties:
+                pageSize:
+                    type: integer
+                    format: int32
+                pageToken:
+                    type: string
+                roomId:
+                    type: string
+                status:
+                    type: integer
+                    format: enum
+        session.v1.ListSessionsResponse:
+            type: object
+            properties:
+                sessions:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/session.v1.Session'
+                nextPageToken:
+                    type: string
+        session.v1.RetryMergeRequest:
+            required:
+                - id
+            type: object
+            properties:
+                id:
+                    type: string
+        session.v1.RetryMergeResponse:
+            type: object
+            properties:
+                session:
+                    $ref: '#/components/schemas/session.v1.Session'
+        session.v1.Session:
+            type: object
+            properties:
+                id:
+                    type: string
+                roomId:
+                    type: string
+                streamerName:
+                    type: string
+                title:
+                    type: string
+                liveStartTime:
+                    type: string
+                    format: date-time
+                endTime:
+                    type: string
+                    format: date-time
+                status:
+                    type: integer
+                    format: enum
+                qualityQn:
+                    type: integer
+                    format: int32
+                qualityDesc:
+                    type: string
+                durationMs:
+                    type: string
+                sizeBytes:
+                    type: string
+                    description: 全部现存文件的总字节数。
+                dir:
+                    type: string
+                    description: 场次文件所在目录。
+                files:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/session.v1.SessionFile'
+                errors:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/session.v1.SessionError'
+        session.v1.SessionError:
+            type: object
+            properties:
+                time:
+                    type: string
+                    format: date-time
+                stage:
+                    type: string
+                message:
+                    type: string
+        session.v1.SessionFile:
+            type: object
+            properties:
+                name:
+                    type: string
+                type:
+                    type: integer
+                    format: enum
+                path:
+                    type: string
+                sizeBytes:
+                    type: string
+                durationMs:
+                    type: string
+                    description: 视频时长（毫秒），弹幕文件或未知时为 0。
 tags:
     - name: AccountService
       description: |-
         AccountService 管理录制器充当的 B 站账号：扫码登录获取凭据、
          查询登录状态、登出。凭据持久化在数据库中，是唯一登录态来源。
     - name: RoomService
+    - name: SessionService
+      description: |-
+        SessionService 管理录制完毕的历史场次（录制中的不可见）。文件内容经 HTTP
+         GET /v1/sessions/file?id=&name=[&download=1] 读取（支持 Range）。

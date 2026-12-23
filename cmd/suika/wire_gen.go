@@ -31,10 +31,12 @@ func wireApp(confServer *conf.Server, confData *conf.Data, recorder *conf.Record
 	roomRepo := data.NewRoomRepo(dataData)
 	recorderRepo := data.NewRecorderRepo(dataData, recorder)
 	sessionStatsRepo := data.NewSessionStatsRepo(recorderRepo)
+	sessionRepo := data.NewSessionRepo(recorderRepo)
 	credentialRepo := data.NewCredentialRepo(dataData)
 	repoOptions := &biz.RepoOptions{
 		RoomRepo:         roomRepo,
 		SessionStatsRepo: sessionStatsRepo,
+		SessionRepo:      sessionRepo,
 		RecorderRepo:     recorderRepo,
 		CredentialRepo:   credentialRepo,
 	}
@@ -50,8 +52,10 @@ func wireApp(confServer *conf.Server, confData *conf.Data, recorder *conf.Record
 	passportClient := data.NewPassportClient()
 	accountUsecase := biz.NewAccountUsecase(repoOptions, passportClient)
 	accountService := service.NewAccountService(accountUsecase)
-	grpcServer := server.NewGRPCServer(confServer, roomService, accountService)
-	httpServer := server.NewHTTPServer(confServer, roomService, accountService)
+	sessionUsecase := biz.NewSessionUsecase(repoOptions, roomRegistry, storageGuard)
+	sessionService := service.NewSessionService(sessionUsecase)
+	grpcServer := server.NewGRPCServer(confServer, roomService, accountService, sessionService)
+	httpServer := server.NewHTTPServer(confServer, roomService, accountService, sessionService)
 	liveClient := data.NewLiveClient(dataData)
 	recorderUsecase := biz.NewRecorderUsecase(recorder, roomRegistry, repoOptions, storageGuard, liveClient)
 	daemon := server.NewDaemon(recorderUsecase)

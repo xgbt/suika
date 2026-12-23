@@ -23,6 +23,7 @@ var ProviderSet = wire.NewSet(
 	NewRecorderRepo,
 	NewStorageRepo,
 	NewSessionStatsRepo,
+	NewSessionRepo,
 	NewLiveClient,
 	NewRoomRepo,
 	NewCredentialRepo,
@@ -58,6 +59,10 @@ func NewStorageRepo(c *conf.Recorder) biz.StorageRepo {
 }
 
 func NewSessionStatsRepo(repo biz.RecorderRepo) biz.SessionStatsRepo {
+	return repo
+}
+
+func NewSessionRepo(repo biz.RecorderRepo) biz.SessionRepo {
 	return repo
 }
 

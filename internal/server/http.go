@@ -5,6 +5,7 @@ import (
 
 	accountv1 "suika/api/account/v1"
 	v1 "suika/api/room/v1"
+	sessionv1 "suika/api/session/v1"
 	"suika/internal/conf"
 	"suika/internal/service"
 
@@ -17,7 +18,7 @@ import (
 )
 
 // NewHTTPServer 创建 HTTP 服务器。
-func NewHTTPServer(c *conf.Server, room *service.RoomService, account *service.AccountService) *http.Server {
+func NewHTTPServer(c *conf.Server, room *service.RoomService, account *service.AccountService, session *service.SessionService) *http.Server {
 	opts := []http.ServerOption{
 		http.Timeout(15 * time.Second),
 		http.Middleware(
@@ -38,5 +39,7 @@ func NewHTTPServer(c *conf.Server, room *service.RoomService, account *service.A
 	srv := http.NewServer(opts...)
 	v1.RegisterRoomServiceHTTPServer(srv, room)
 	accountv1.RegisterAccountServiceHTTPServer(srv, account)
+	sessionv1.RegisterSessionServiceHTTPServer(srv, session)
+	srv.HandleFunc("/v1/sessions/file", session.ServeFile)
 	return srv
 }

@@ -5,6 +5,7 @@ import (
 
 	accountv1 "suika/api/account/v1"
 	v1 "suika/api/room/v1"
+	sessionv1 "suika/api/session/v1"
 	"suika/internal/conf"
 	"suika/internal/service"
 
@@ -13,8 +14,8 @@ import (
 )
 
 // NewGRPCServer 创建 gRPC 服务器。
-func NewGRPCServer(c *conf.Server, room *service.RoomService, account *service.AccountService) *grpc.Server {
-	var opts = []grpc.ServerOption{
+func NewGRPCServer(c *conf.Server, room *service.RoomService, account *service.AccountService, session *service.SessionService) *grpc.Server {
+	opts := []grpc.ServerOption{
 		grpc.Timeout(15 * time.Second),
 		grpc.Middleware(
 			recovery.Recovery(),
@@ -26,5 +27,6 @@ func NewGRPCServer(c *conf.Server, room *service.RoomService, account *service.A
 	srv := grpc.NewServer(opts...)
 	v1.RegisterRoomServiceServer(srv, room)
 	accountv1.RegisterAccountServiceServer(srv, account)
+	sessionv1.RegisterSessionServiceServer(srv, session)
 	return srv
 }
