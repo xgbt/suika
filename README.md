@@ -37,35 +37,6 @@ Suika 是一个轻量的 Bilibili 直播录制工具：运行单个可执行文�
 - Windows（`.zip`，需要 WebView2 运行时）
 - Linux（`.tar.gz` / `.deb`，需要 GTK4 与 WebKitGTK 6.0）
 
-### 服务端
-
-需要 Go 1.27+，无需 cgo 或外部二进制。
-
-```bash
-go run ./cmd/suika -conf ./configs    # HTTP :8000, gRPC :9000
-```
-
-再用 Web 面板或接口添加房间。登录凭据通过面板中的二维码登录获取，保存于 SQLite 并立即生效，无需重启。
-
-```bash
-cd web
-npm install
-npm run dev    # 默认代理 /v1 到 http://localhost:8000
-```
-
-### Docker
-
-```bash
-docker build -t suika .
-docker run --rm -p 8000:8000 -p 9000:9000 \
-  -v /path/to/configs:/data/conf \
-  -v /path/to/db:/app/data \
-  -v /path/to/recordings:/app/recordings \
-  suika
-```
-
-挂载的配置文件需要监听 `0.0.0.0`，并将数据库和录制目录设为 `./data/suika.db` 与 `./recordings`。接口默认无鉴权，请勿暴露到公网。
-
 ## 配置
 
 部署相关配置位于 [`configs/config.yaml`](configs/config.yaml)：
