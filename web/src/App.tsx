@@ -1,22 +1,21 @@
 import { useState } from 'react';
 import { ConfigProvider, Layout, Typography, App as AntApp, Empty, Menu, theme } from 'antd';
 import type { MenuProps } from 'antd';
-import { ApartmentOutlined, RobotOutlined, VideoCameraFilled, VideoCameraOutlined } from '@ant-design/icons';
+import { ApartmentOutlined, VideoCameraFilled, VideoCameraOutlined } from '@ant-design/icons';
 import zhCN from 'antd/locale/zh_CN';
 import RoomList from './components/RoomList';
 import AccountBar from './components/AccountBar';
-import Assistant from './components/Assistant';
 import './App.css';
 
 const { Header, Content, Sider } = Layout;
 const { Title } = Typography;
 
-type PageKey = 'recording' | 'workflow' | 'assistant';
+type PageKey = 'recording' | 'workflow';
 
 const activePageStorageKey = 'suika.activePage';
 
 function isPageKey(key: string): key is PageKey {
-  return key === 'recording' || key === 'workflow' || key === 'assistant';
+  return key === 'recording' || key === 'workflow';
 }
 
 function getInitialPage(): PageKey {
@@ -86,11 +85,6 @@ function App() {
                   icon: <ApartmentOutlined />,
                   label: '工作流'
                 },
-                {
-                  key: 'assistant',
-                  icon: <RobotOutlined />,
-                  label: '智能助手'
-                },
               ]}
             />
             <AccountBar />
@@ -98,7 +92,7 @@ function App() {
           <Layout className="app-main">
             <Header className="app-header">
               <Title level={4} className="app-title">
-                {activePage === 'recording' ? '录制管理' : activePage === 'workflow' ? '工作流' : '智能助手'}
+                {activePage === 'recording' ? '录制管理' : '工作流'}
               </Title>
             </Header>
             <Content className="app-content-wrap">
@@ -114,9 +108,6 @@ function App() {
                   />
                 </div>
               ) : null}
-              <div hidden={activePage !== 'assistant'}>
-                <Assistant />
-              </div>
             </Content>
           </Layout>
         </Layout>

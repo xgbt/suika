@@ -10,7 +10,6 @@ type RepoOptions struct {
 	SessionStatsRepo SessionStatsRepo
 	RecorderRepo     RecorderRepo
 	CredentialRepo   CredentialRepo
-	ModelRepo        ModelRepo
 }
 
 var ProviderSet = wire.NewSet(
@@ -19,6 +18,4 @@ var ProviderSet = wire.NewSet(
 	NewRecorderUsecase,
 	NewRoomUsecase,
 	NewAccountUsecase,
-	NewChatUsecase,
-	NewModelUsecase,
 )

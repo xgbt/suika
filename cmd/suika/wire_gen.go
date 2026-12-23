@@ -32,13 +32,11 @@ func wireApp(confServer *conf.Server, confData *conf.Data, recorder *conf.Record
 	recorderRepo := data.NewRecorderRepo(dataData, recorder)
 	sessionStatsRepo := data.NewSessionStatsRepo(recorderRepo)
 	credentialRepo := data.NewCredentialRepo(dataData)
-	modelRepo := data.NewModelRepo(dataData)
 	repoOptions := &biz.RepoOptions{
 		RoomRepo:         roomRepo,
 		SessionStatsRepo: sessionStatsRepo,
 		RecorderRepo:     recorderRepo,
 		CredentialRepo:   credentialRepo,
-		ModelRepo:        modelRepo,
 	}
 	roomRegistry, err := biz.NewRoomRegistry(roomRepo)
 	if err != nil {
@@ -50,13 +48,8 @@ func wireApp(confServer *conf.Server, confData *conf.Data, recorder *conf.Record
 	passportClient := data.NewPassportClient()
 	accountUsecase := biz.NewAccountUsecase(repoOptions, passportClient)
 	accountService := service.NewAccountService(accountUsecase)
-	chatModelClient := data.NewChatModelClient()
-	modelUsecase := biz.NewModelUsecase(repoOptions, chatModelClient)
-	chatUsecase := biz.NewChatUsecase(modelUsecase, roomUsecase, chatModelClient)
-	chatService := service.NewChatService(chatUsecase)
-	modelService := service.NewModelService(modelUsecase)
-	grpcServer := server.NewGRPCServer(confServer, roomService, accountService, chatService, modelService)
-	httpServer := server.NewHTTPServer(confServer, roomService, accountService, chatService, modelService)
+	grpcServer := server.NewGRPCServer(confServer, roomService, accountService)
+	httpServer := server.NewHTTPServer(confServer, roomService, accountService)
 	liveClient := data.NewLiveClient(dataData)
 	recorderUsecase := biz.NewRecorderUsecase(recorder, roomRegistry, repoOptions, liveClient)
 	daemon := server.NewDaemon(recorderUsecase)

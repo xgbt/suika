@@ -21,15 +21,14 @@ type RepoOptions struct {
 	SessionStatsRepo SessionStatsRepo
 	RecorderRepo     RecorderRepo
 	CredentialRepo   CredentialRepo
-	ModelRepo        ModelRepo
 }
 ```
 
 - 新增 repo：先在 `biz` 声明接口、在 `data` 实现并注册到 `data.ProviderSet`，
   再给 `RepoOptions` 加一个字段即可，usecase 构造签名不变。
 - 字段类型必须是 `biz` 自己声明的接口——`biz` 不得 import `data`。
-- 平台缝（`LiveClient` / `PassportClient` / `ChatModelClient`）、`*RoomRegistry`、
-  `*conf.Recorder` 不是 repo，仍是显式构造参数。
+- 平台缝（`LiveClient` / `PassportClient`）、`*RoomRegistry`、`*conf.Recorder`
+  不是 repo，仍是显式构造参数。
 
 ## 0. 总览：Room 与 Recorder 如何协作
 

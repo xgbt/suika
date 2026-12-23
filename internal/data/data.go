@@ -10,7 +10,6 @@ import (
 	"suika/internal/biz"
 	"suika/internal/conf"
 	"suika/internal/data/bili"
-	"suika/internal/data/deepseek"
 	"suika/internal/data/recorder"
 
 	"github.com/go-kratos/kratos/v3/log"
@@ -27,8 +26,6 @@ var ProviderSet = wire.NewSet(
 	NewRoomRepo,
 	NewCredentialRepo,
 	NewPassportClient,
-	NewChatModelClient,
-	NewModelRepo,
 )
 
 // Data 持有长生命周期的存储/平台客户端（模板惯例）：共享的 sqlite
@@ -48,10 +45,6 @@ func NewLiveClient(d *Data) biz.LiveClient {
 
 func NewPassportClient() biz.PassportClient {
 	return bili.NewPassportClient()
-}
-
-func NewChatModelClient() biz.ChatModelClient {
-	return deepseek.NewClient()
 }
 
 func NewRecorderRepo(d *Data, c *conf.Recorder) biz.RecorderRepo {
@@ -75,7 +68,7 @@ func NewData(c *conf.Data, rc *conf.Recorder) (*Data, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := db.AutoMigrate(&roomPO{}, &credentialPO{}, &modelConfigPO{}); err != nil {
+	if err := db.AutoMigrate(&roomPO{}, &credentialPO{}); err != nil {
 		return nil, nil, fmt.Errorf("data: auto-migrate tables: %w", err)
 	}
 
