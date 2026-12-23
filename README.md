@@ -4,7 +4,7 @@
 
 <h1 align="center">Suika</h1>
 
-<p align="center">纯 Go 实现的 Bilibili 直播录制工具，提供 Web 面板与桌面端。</p>
+<p align="center">简单、轻量、好用的 Bilibili 直播录制工具，纯 Go 实现，开箱即用。</p>
 
 <p align="center">
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.27%2B-00ADD8?logo=go" alt="Go"></a>
@@ -12,10 +12,11 @@
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-blue" alt="Platform">
 </p>
 
-Suika 持续监控 Bilibili 直播间，主播开播时自动录制原画 FLV，并同步保存弹幕、礼物、SC、上舰等事件。长直播按关键帧自动分段，下播后将分段合并为完整视频；全程纯 Go 实现，不依赖 ffmpeg 等外部程序。
+Suika 是一个轻量的 Bilibili 直播录制工具：运行单个可执行文件，扫码登录并添加房间后即可自动录制原画 FLV 与弹幕等事件。长直播会自动分段，下播后合并为完整视频；全程纯 Go 实现，不需要 ffmpeg 或额外依赖。
 
 ## 特性
 
+- **简单轻量**：下载即用，单二进制运行，扫码登录后添加房间即可自动录制。
 - **开播检测**：每个房间保持弹幕 WebSocket 长连接，断线重连并带轮询兜底。
 - **原始录制**：纯 Go 拉流与解析 FLV，进程异常退出也不会损坏已写入的文件。
 - **自动分段**：按时间与关键帧切分（默认 120 分钟/段），每段可独立播放。
