@@ -68,8 +68,11 @@ from `buf.gen.yaml` / `buf.gen.config.yaml`, so nothing besides `buf` and
 `cmd/suika/wire_gen.go`, so `make all` covers it.
 
 All direct `go build` / `go test` / `go vet` invocations pass `-mod=mod`;
-vendor mode is never used. The sqlite driver (`mattn/go-sqlite3`) requires
-cgo. There are no external binary dependencies — recording and the
+vendor mode is never used. The sqlite driver (`github.com/libtnb/sqlite`, on
+`modernc.org/sqlite`) is pure Go, so cgo is not needed and all six desktop
+targets (linux/windows/darwin × amd64/arm64) cross-compile with
+`CGO_ENABLED=0`; platform code lives in `_unix` / `_windows` / `_darwin`
+files. There are no external binary dependencies — recording and the
 session-end merge are pure Go, and the merge always runs at session finish
 (`recorder.merge_enabled` is deprecated and ignored). There is no
 `third_party/` directory — buf resolves googleapis from the BSR.
@@ -273,8 +276,8 @@ is `.scratch/session-policy/spec.md` and every matrix row has a test —
 when changing policy, update the matrix and its tests together. `watchRoom`
 remains the only owner of goroutines, contexts, and the danmaku
 connection; "reconcile" stays reserved for the supervisor loop's
-monitor-set level. Recordings land under `record_root` (default
-`./recordings`, gitignored); each session's `meta.json` is the history
+monitor-set level. Recordings land under `record_root` (default: `Suika` in the
+OS videos directory); each session's `meta.json` is the history
 source of truth, and `RecoverPending` finalizes sessions interrupted by a
 crash or restart at startup.
 
@@ -322,11 +325,20 @@ without the extension.
 | `GetSession` | `POST /v1/sessions/get` | Files, sizes, duration, quality, path and errors. |
 | `DeleteSession` | `POST /v1/sessions/delete` | Delete all files of a session that is not merging. |
 | `RetryMerge` | `POST /v1/sessions/merge` | Merge a `PARTIAL` session in the background; refused while the room is live. |
+| `RevealSessionFile` | `POST /v1/sessions/reveal` | Show a session file in the host's file manager; empty `id` opens `record_root`. |
+| `OpenSessionFile` | `POST /v1/sessions/open` | Open a session file with the host's default app. |
 
-`GET /v1/sessions/file?id=&name=[&download=1]` is a plain HTTP handler
-(`SessionService.ServeFile`) serving only files listed by the session, with
+`GET /v1/sessions/file?id=&name=` is a plain HTTP handler
+(`SessionService.ServeFile`) feeding the in-app preview player; it serves only
+files listed by the session, with
 Range support. `PARTIAL` means the merge failed; `FAILED` means no video bytes
 on disk. There is no session lock: `meta.json` status is the only guard.
+Reveal/open go through the `biz.Desktop` seam (`data/desktop/`) and take only
+a session ID and file name, never a path.
+
+The API is unauthenticated: it listens on loopback by default, and HTTP filters
+reject cross-origin writes (`http.CrossOriginProtection`) and, on a loopback
+listener, foreign `Host` headers (`internal/middleware`).
 
 
 ### Room message

@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	v1 "suika/api/session/v1"
@@ -16,6 +17,18 @@ import (
 
 	kratoserrors "github.com/go-kratos/kratos/v3/errors"
 )
+
+type fakeDesktop struct{ calls []string }
+
+func (d *fakeDesktop) Reveal(path string) error {
+	d.calls = append(d.calls, "reveal "+path)
+	return nil
+}
+
+func (d *fakeDesktop) Open(path string) error {
+	d.calls = append(d.calls, "open "+path)
+	return nil
+}
 
 func TestSessionServiceListAndServeFile(t *testing.T) {
 	ctx := context.Background()
@@ -36,7 +49,8 @@ func TestSessionServiceListAndServeFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := NewSessionService(biz.NewSessionUsecase(&biz.RepoOptions{SessionRepo: repo}, registry, biz.NewStorageGuard(nil)))
+	desktop := &fakeDesktop{}
+	svc := NewSessionService(biz.NewSessionUsecase(&biz.RepoOptions{SessionRepo: repo}, registry, biz.NewStorageGuard(nil), desktop))
 
 	listed, err := svc.ListSessions(ctx, &v1.ListSessionsRequest{})
 	if err != nil {
@@ -54,8 +68,26 @@ func TestSessionServiceListAndServeFile(t *testing.T) {
 		t.Fatalf("RetryMerge(completed) = %v, want conflict", err)
 	}
 
+	if _, err := svc.RevealSessionFile(ctx, &v1.RevealSessionFileRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.RevealSessionFile(ctx, &v1.RevealSessionFileRequest{Id: session.GetId(), Name: "s.flv"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.OpenSessionFile(ctx, &v1.OpenSessionFileRequest{Id: session.GetId(), Name: "s.flv"}); err != nil {
+		t.Fatal(err)
+	}
+	// 只能打开场次文件列表内的文件。
+	if _, err := svc.OpenSessionFile(ctx, &v1.OpenSessionFileRequest{Id: session.GetId(), Name: "s.meta.json"}); !kratoserrors.IsNotFound(err) {
+		t.Fatalf("OpenSessionFile(outside list) = %v, want not found", err)
+	}
+	video := filepath.Join(dir, "s.flv")
+	if want := []string{"open " + root, "reveal " + video, "open " + video}; !slices.Equal(desktop.calls, want) {
+		t.Fatalf("desktop calls = %v, want %v", desktop.calls, want)
+	}
+
 	serve := func(name string) *httptest.ResponseRecorder {
-		query := url.Values{"id": {session.GetId()}, "name": {name}, "download": {"1"}}
+		query := url.Values{"id": {session.GetId()}, "name": {name}}
 		req := httptest.NewRequest(http.MethodGet, "/v1/sessions/file?"+query.Encode(), nil)
 		req.Header.Set("Range", "bytes=0-2")
 		rec := httptest.NewRecorder()
@@ -63,7 +95,7 @@ func TestSessionServiceListAndServeFile(t *testing.T) {
 		return rec
 	}
 	ok := serve("s.flv")
-	if ok.Code != http.StatusPartialContent || ok.Body.String() != "FLV" || ok.Header().Get("Content-Disposition") != "attachment; filename=s.flv" {
+	if ok.Code != http.StatusPartialContent || ok.Body.String() != "FLV" {
 		t.Fatalf("ServeFile = %d %q %v", ok.Code, ok.Body.String(), ok.Header())
 	}
 	// 只能读取场次文件列表内的文件。

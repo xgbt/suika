@@ -10,7 +10,7 @@ import "google/protobuf/timestamp.proto";
 option go_package = "suika/api/session/v1;v1";
 
 // SessionService 管理录制完毕的历史场次（录制中的不可见）。文件内容经 HTTP
-// GET /v1/sessions/file?id=&name=[&download=1] 读取（支持 Range）。
+// GET /v1/sessions/file?id=&name= 读取（支持 Range）。
 service SessionService {
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
     option (google.api.http) = {
@@ -37,6 +37,22 @@ service SessionService {
   rpc RetryMerge(RetryMergeRequest) returns (RetryMergeResponse) {
     option (google.api.http) = {
       post: "/v1/sessions/merge"
+      body: "*"
+    };
+  }
+
+  // RevealSessionFile 在后端所在机器的文件管理器中定位文件；id 为空时打开录像根目录。
+  rpc RevealSessionFile(RevealSessionFileRequest) returns (RevealSessionFileResponse) {
+    option (google.api.http) = {
+      post: "/v1/sessions/reveal"
+      body: "*"
+    };
+  }
+
+  // OpenSessionFile 用后端所在机器的默认程序打开文件。
+  rpc OpenSessionFile(OpenSessionFileRequest) returns (OpenSessionFileResponse) {
+    option (google.api.http) = {
+      post: "/v1/sessions/open"
       body: "*"
     };
   }
@@ -134,4 +150,22 @@ message RetryMergeRequest {
 
 message RetryMergeResponse {
   Session session = 1;
+}
+
+message RevealSessionFileRequest {
+  string id = 1;
+  string name = 2;
+}
+
+message RevealSessionFileResponse {
+  google.protobuf.Empty empty = 1;
+}
+
+message OpenSessionFileRequest {
+  string id = 1 [(google.api.field_behavior) = REQUIRED];
+  string name = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message OpenSessionFileResponse {
+  google.protobuf.Empty empty = 1;
 }

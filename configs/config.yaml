@@ -2,18 +2,21 @@
 # 轮询间隔、清晰度等）不做配置，默认值在代码里（见
 # docs/design/bili-recorder.md 第 7 节）。
 server:
+  # 服务无鉴权，默认只监听本机；容器或远程部署才改为 0.0.0.0。
   http:
-    addr: 0.0.0.0:8000
+    addr: 127.0.0.1:8000
   grpc:
-    addr: 0.0.0.0:9000
+    addr: 127.0.0.1:9000
 data:
   database:
-    source: ./data/suika.db
+    # 留空使用用户配置目录下的 Suika/suika.db。
+    source: ""
 recorder:
   # 已废弃：登录凭据由 Web 扫码登录写入数据库（credentials 表），
   # 此字段不再被读取，保留仅为向后兼容。
   cookie: ""
-  record_root: ./recordings
+  # 留空使用系统“视频”目录下的 Suika。
+  record_root: ""
   # merge_enabled 已废弃：收尾总是把分段合并为单个文件，该字段不再被读取；
   # 且只要键存在，启动时就会打一条 deprecation warn，故默认配置不列出。
   # 详见 docs/design/bili-recorder.md 第 7 节。

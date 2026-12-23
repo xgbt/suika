@@ -809,6 +809,198 @@ func (x *RetryMergeResponse) GetSession() *Session {
 	return nil
 }
 
+type RevealSessionFileRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevealSessionFileRequest) Reset() {
+	*x = RevealSessionFileRequest{}
+	mi := &file_session_v1_session_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevealSessionFileRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevealSessionFileRequest) ProtoMessage() {}
+
+func (x *RevealSessionFileRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_session_v1_session_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevealSessionFileRequest.ProtoReflect.Descriptor instead.
+func (*RevealSessionFileRequest) Descriptor() ([]byte, []int) {
+	return file_session_v1_session_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *RevealSessionFileRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RevealSessionFileRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type RevealSessionFileResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Empty         *emptypb.Empty         `protobuf:"bytes,1,opt,name=empty,proto3" json:"empty,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevealSessionFileResponse) Reset() {
+	*x = RevealSessionFileResponse{}
+	mi := &file_session_v1_session_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevealSessionFileResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevealSessionFileResponse) ProtoMessage() {}
+
+func (x *RevealSessionFileResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_session_v1_session_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevealSessionFileResponse.ProtoReflect.Descriptor instead.
+func (*RevealSessionFileResponse) Descriptor() ([]byte, []int) {
+	return file_session_v1_session_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *RevealSessionFileResponse) GetEmpty() *emptypb.Empty {
+	if x != nil {
+		return x.Empty
+	}
+	return nil
+}
+
+type OpenSessionFileRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenSessionFileRequest) Reset() {
+	*x = OpenSessionFileRequest{}
+	mi := &file_session_v1_session_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenSessionFileRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenSessionFileRequest) ProtoMessage() {}
+
+func (x *OpenSessionFileRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_session_v1_session_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenSessionFileRequest.ProtoReflect.Descriptor instead.
+func (*OpenSessionFileRequest) Descriptor() ([]byte, []int) {
+	return file_session_v1_session_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *OpenSessionFileRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *OpenSessionFileRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type OpenSessionFileResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Empty         *emptypb.Empty         `protobuf:"bytes,1,opt,name=empty,proto3" json:"empty,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenSessionFileResponse) Reset() {
+	*x = OpenSessionFileResponse{}
+	mi := &file_session_v1_session_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenSessionFileResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenSessionFileResponse) ProtoMessage() {}
+
+func (x *OpenSessionFileResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_session_v1_session_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenSessionFileResponse.ProtoReflect.Descriptor instead.
+func (*OpenSessionFileResponse) Descriptor() ([]byte, []int) {
+	return file_session_v1_session_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *OpenSessionFileResponse) GetEmpty() *emptypb.Empty {
+	if x != nil {
+		return x.Empty
+	}
+	return nil
+}
+
 var File_session_v1_session_proto protoreflect.FileDescriptor
 
 const file_session_v1_session_proto_rawDesc = "" +
@@ -869,7 +1061,17 @@ const file_session_v1_session_proto_rawDesc = "" +
 	"\x11RetryMergeRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"C\n" +
 	"\x12RetryMergeResponse\x12-\n" +
-	"\asession\x18\x01 \x01(\v2\x13.session.v1.SessionR\asession*\xa0\x01\n" +
+	"\asession\x18\x01 \x01(\v2\x13.session.v1.SessionR\asession\">\n" +
+	"\x18RevealSessionFileRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"I\n" +
+	"\x19RevealSessionFileResponse\x12,\n" +
+	"\x05empty\x18\x01 \x01(\v2\x16.google.protobuf.EmptyR\x05empty\"F\n" +
+	"\x16OpenSessionFileRequest\x12\x13\n" +
+	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\x12\x17\n" +
+	"\x04name\x18\x02 \x01(\tB\x03\xe0A\x02R\x04name\"G\n" +
+	"\x17OpenSessionFileResponse\x12,\n" +
+	"\x05empty\x18\x01 \x01(\v2\x16.google.protobuf.EmptyR\x05empty*\xa0\x01\n" +
 	"\rSessionStatus\x12\x1e\n" +
 	"\x1aSESSION_STATUS_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16SESSION_STATUS_MERGING\x10\x01\x12\x1c\n" +
@@ -879,14 +1081,16 @@ const file_session_v1_session_proto_rawDesc = "" +
 	"\bFileType\x12\x19\n" +
 	"\x15FILE_TYPE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fFILE_TYPE_VIDEO\x10\x01\x12\x15\n" +
-	"\x11FILE_TYPE_DANMAKU\x10\x022\xcd\x03\n" +
+	"\x11FILE_TYPE_DANMAKU\x10\x022\xca\x05\n" +
 	"\x0eSessionService\x12o\n" +
 	"\fListSessions\x12\x1f.session.v1.ListSessionsRequest\x1a .session.v1.ListSessionsResponse\"\x1c\x82\xd3\xe4\x93\x02\x16:\x01*\"\x11/v1/sessions/list\x12h\n" +
 	"\n" +
 	"GetSession\x12\x1d.session.v1.GetSessionRequest\x1a\x1e.session.v1.GetSessionResponse\"\x1b\x82\xd3\xe4\x93\x02\x15:\x01*\"\x10/v1/sessions/get\x12t\n" +
 	"\rDeleteSession\x12 .session.v1.DeleteSessionRequest\x1a!.session.v1.DeleteSessionResponse\"\x1e\x82\xd3\xe4\x93\x02\x18:\x01*\"\x13/v1/sessions/delete\x12j\n" +
 	"\n" +
-	"RetryMerge\x12\x1d.session.v1.RetryMergeRequest\x1a\x1e.session.v1.RetryMergeResponse\"\x1d\x82\xd3\xe4\x93\x02\x17:\x01*\"\x12/v1/sessions/mergeB\x19Z\x17suika/api/session/v1;v1b\x06proto3"
+	"RetryMerge\x12\x1d.session.v1.RetryMergeRequest\x1a\x1e.session.v1.RetryMergeResponse\"\x1d\x82\xd3\xe4\x93\x02\x17:\x01*\"\x12/v1/sessions/merge\x12\x80\x01\n" +
+	"\x11RevealSessionFile\x12$.session.v1.RevealSessionFileRequest\x1a%.session.v1.RevealSessionFileResponse\"\x1e\x82\xd3\xe4\x93\x02\x18:\x01*\"\x13/v1/sessions/reveal\x12x\n" +
+	"\x0fOpenSessionFile\x12\".session.v1.OpenSessionFileRequest\x1a#.session.v1.OpenSessionFileResponse\"\x1c\x82\xd3\xe4\x93\x02\x16:\x01*\"\x11/v1/sessions/openB\x19Z\x17suika/api/session/v1;v1b\x06proto3"
 
 var (
 	file_session_v1_session_proto_rawDescOnce sync.Once
@@ -901,50 +1105,60 @@ func file_session_v1_session_proto_rawDescGZIP() []byte {
 }
 
 var file_session_v1_session_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_session_v1_session_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_session_v1_session_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_session_v1_session_proto_goTypes = []any{
-	(SessionStatus)(0),            // 0: session.v1.SessionStatus
-	(FileType)(0),                 // 1: session.v1.FileType
-	(*SessionFile)(nil),           // 2: session.v1.SessionFile
-	(*SessionError)(nil),          // 3: session.v1.SessionError
-	(*Session)(nil),               // 4: session.v1.Session
-	(*ListSessionsRequest)(nil),   // 5: session.v1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),  // 6: session.v1.ListSessionsResponse
-	(*GetSessionRequest)(nil),     // 7: session.v1.GetSessionRequest
-	(*GetSessionResponse)(nil),    // 8: session.v1.GetSessionResponse
-	(*DeleteSessionRequest)(nil),  // 9: session.v1.DeleteSessionRequest
-	(*DeleteSessionResponse)(nil), // 10: session.v1.DeleteSessionResponse
-	(*RetryMergeRequest)(nil),     // 11: session.v1.RetryMergeRequest
-	(*RetryMergeResponse)(nil),    // 12: session.v1.RetryMergeResponse
-	(*timestamppb.Timestamp)(nil), // 13: google.protobuf.Timestamp
-	(*emptypb.Empty)(nil),         // 14: google.protobuf.Empty
+	(SessionStatus)(0),                // 0: session.v1.SessionStatus
+	(FileType)(0),                     // 1: session.v1.FileType
+	(*SessionFile)(nil),               // 2: session.v1.SessionFile
+	(*SessionError)(nil),              // 3: session.v1.SessionError
+	(*Session)(nil),                   // 4: session.v1.Session
+	(*ListSessionsRequest)(nil),       // 5: session.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),      // 6: session.v1.ListSessionsResponse
+	(*GetSessionRequest)(nil),         // 7: session.v1.GetSessionRequest
+	(*GetSessionResponse)(nil),        // 8: session.v1.GetSessionResponse
+	(*DeleteSessionRequest)(nil),      // 9: session.v1.DeleteSessionRequest
+	(*DeleteSessionResponse)(nil),     // 10: session.v1.DeleteSessionResponse
+	(*RetryMergeRequest)(nil),         // 11: session.v1.RetryMergeRequest
+	(*RetryMergeResponse)(nil),        // 12: session.v1.RetryMergeResponse
+	(*RevealSessionFileRequest)(nil),  // 13: session.v1.RevealSessionFileRequest
+	(*RevealSessionFileResponse)(nil), // 14: session.v1.RevealSessionFileResponse
+	(*OpenSessionFileRequest)(nil),    // 15: session.v1.OpenSessionFileRequest
+	(*OpenSessionFileResponse)(nil),   // 16: session.v1.OpenSessionFileResponse
+	(*timestamppb.Timestamp)(nil),     // 17: google.protobuf.Timestamp
+	(*emptypb.Empty)(nil),             // 18: google.protobuf.Empty
 }
 var file_session_v1_session_proto_depIdxs = []int32{
 	1,  // 0: session.v1.SessionFile.type:type_name -> session.v1.FileType
-	13, // 1: session.v1.SessionError.time:type_name -> google.protobuf.Timestamp
-	13, // 2: session.v1.Session.live_start_time:type_name -> google.protobuf.Timestamp
-	13, // 3: session.v1.Session.end_time:type_name -> google.protobuf.Timestamp
+	17, // 1: session.v1.SessionError.time:type_name -> google.protobuf.Timestamp
+	17, // 2: session.v1.Session.live_start_time:type_name -> google.protobuf.Timestamp
+	17, // 3: session.v1.Session.end_time:type_name -> google.protobuf.Timestamp
 	0,  // 4: session.v1.Session.status:type_name -> session.v1.SessionStatus
 	2,  // 5: session.v1.Session.files:type_name -> session.v1.SessionFile
 	3,  // 6: session.v1.Session.errors:type_name -> session.v1.SessionError
 	0,  // 7: session.v1.ListSessionsRequest.status:type_name -> session.v1.SessionStatus
 	4,  // 8: session.v1.ListSessionsResponse.sessions:type_name -> session.v1.Session
 	4,  // 9: session.v1.GetSessionResponse.session:type_name -> session.v1.Session
-	14, // 10: session.v1.DeleteSessionResponse.empty:type_name -> google.protobuf.Empty
+	18, // 10: session.v1.DeleteSessionResponse.empty:type_name -> google.protobuf.Empty
 	4,  // 11: session.v1.RetryMergeResponse.session:type_name -> session.v1.Session
-	5,  // 12: session.v1.SessionService.ListSessions:input_type -> session.v1.ListSessionsRequest
-	7,  // 13: session.v1.SessionService.GetSession:input_type -> session.v1.GetSessionRequest
-	9,  // 14: session.v1.SessionService.DeleteSession:input_type -> session.v1.DeleteSessionRequest
-	11, // 15: session.v1.SessionService.RetryMerge:input_type -> session.v1.RetryMergeRequest
-	6,  // 16: session.v1.SessionService.ListSessions:output_type -> session.v1.ListSessionsResponse
-	8,  // 17: session.v1.SessionService.GetSession:output_type -> session.v1.GetSessionResponse
-	10, // 18: session.v1.SessionService.DeleteSession:output_type -> session.v1.DeleteSessionResponse
-	12, // 19: session.v1.SessionService.RetryMerge:output_type -> session.v1.RetryMergeResponse
-	16, // [16:20] is the sub-list for method output_type
-	12, // [12:16] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	18, // 12: session.v1.RevealSessionFileResponse.empty:type_name -> google.protobuf.Empty
+	18, // 13: session.v1.OpenSessionFileResponse.empty:type_name -> google.protobuf.Empty
+	5,  // 14: session.v1.SessionService.ListSessions:input_type -> session.v1.ListSessionsRequest
+	7,  // 15: session.v1.SessionService.GetSession:input_type -> session.v1.GetSessionRequest
+	9,  // 16: session.v1.SessionService.DeleteSession:input_type -> session.v1.DeleteSessionRequest
+	11, // 17: session.v1.SessionService.RetryMerge:input_type -> session.v1.RetryMergeRequest
+	13, // 18: session.v1.SessionService.RevealSessionFile:input_type -> session.v1.RevealSessionFileRequest
+	15, // 19: session.v1.SessionService.OpenSessionFile:input_type -> session.v1.OpenSessionFileRequest
+	6,  // 20: session.v1.SessionService.ListSessions:output_type -> session.v1.ListSessionsResponse
+	8,  // 21: session.v1.SessionService.GetSession:output_type -> session.v1.GetSessionResponse
+	10, // 22: session.v1.SessionService.DeleteSession:output_type -> session.v1.DeleteSessionResponse
+	12, // 23: session.v1.SessionService.RetryMerge:output_type -> session.v1.RetryMergeResponse
+	14, // 24: session.v1.SessionService.RevealSessionFile:output_type -> session.v1.RevealSessionFileResponse
+	16, // 25: session.v1.SessionService.OpenSessionFile:output_type -> session.v1.OpenSessionFileResponse
+	20, // [20:26] is the sub-list for method output_type
+	14, // [14:20] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_session_v1_session_proto_init() }
@@ -959,7 +1173,7 @@ func file_session_v1_session_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_session_v1_session_proto_rawDesc), len(file_session_v1_session_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   11,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

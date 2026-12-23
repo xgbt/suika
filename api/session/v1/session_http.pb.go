@@ -20,14 +20,20 @@ const _ = http.SupportPackageIsVersion3
 const OperationSessionServiceDeleteSession = "/session.v1.SessionService/DeleteSession"
 const OperationSessionServiceGetSession = "/session.v1.SessionService/GetSession"
 const OperationSessionServiceListSessions = "/session.v1.SessionService/ListSessions"
+const OperationSessionServiceOpenSessionFile = "/session.v1.SessionService/OpenSessionFile"
 const OperationSessionServiceRetryMerge = "/session.v1.SessionService/RetryMerge"
+const OperationSessionServiceRevealSessionFile = "/session.v1.SessionService/RevealSessionFile"
 
 type SessionServiceHTTPServer interface {
 	DeleteSession(context.Context, *DeleteSessionRequest) (*DeleteSessionResponse, error)
 	GetSession(context.Context, *GetSessionRequest) (*GetSessionResponse, error)
 	ListSessions(context.Context, *ListSessionsRequest) (*ListSessionsResponse, error)
+	// OpenSessionFile OpenSessionFile 用后端所在机器的默认程序打开文件。
+	OpenSessionFile(context.Context, *OpenSessionFileRequest) (*OpenSessionFileResponse, error)
 	// RetryMerge RetryMerge 重试合并失败场次，合并在后台进行。
 	RetryMerge(context.Context, *RetryMergeRequest) (*RetryMergeResponse, error)
+	// RevealSessionFile RevealSessionFile 在后端所在机器的文件管理器中定位文件；id 为空时打开录像根目录。
+	RevealSessionFile(context.Context, *RevealSessionFileRequest) (*RevealSessionFileResponse, error)
 }
 
 func RegisterSessionServiceHTTPServer(s *http.Server, srv SessionServiceHTTPServer) {
@@ -36,6 +42,8 @@ func RegisterSessionServiceHTTPServer(s *http.Server, srv SessionServiceHTTPServ
 	r.Handle("POST", "/v1/sessions/get", _SessionService_GetSession0_HTTP_Handler(srv))
 	r.Handle("POST", "/v1/sessions/delete", _SessionService_DeleteSession0_HTTP_Handler(srv))
 	r.Handle("POST", "/v1/sessions/merge", _SessionService_RetryMerge0_HTTP_Handler(srv))
+	r.Handle("POST", "/v1/sessions/reveal", _SessionService_RevealSessionFile0_HTTP_Handler(srv))
+	r.Handle("POST", "/v1/sessions/open", _SessionService_OpenSessionFile0_HTTP_Handler(srv))
 }
 
 func _SessionService_ListSessions0_HTTP_Handler(srv SessionServiceHTTPServer) func(ctx http.Context) error {
@@ -114,12 +122,54 @@ func _SessionService_RetryMerge0_HTTP_Handler(srv SessionServiceHTTPServer) func
 	}
 }
 
+func _SessionService_RevealSessionFile0_HTTP_Handler(srv SessionServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in RevealSessionFileRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationSessionServiceRevealSessionFile)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.RevealSessionFile(ctx, req.(*RevealSessionFileRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*RevealSessionFileResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _SessionService_OpenSessionFile0_HTTP_Handler(srv SessionServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in OpenSessionFileRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationSessionServiceOpenSessionFile)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.OpenSessionFile(ctx, req.(*OpenSessionFileRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*OpenSessionFileResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 type SessionServiceHTTPClient interface {
 	DeleteSession(ctx context.Context, req *DeleteSessionRequest, opts ...http.CallOption) (rsp *DeleteSessionResponse, err error)
 	GetSession(ctx context.Context, req *GetSessionRequest, opts ...http.CallOption) (rsp *GetSessionResponse, err error)
 	ListSessions(ctx context.Context, req *ListSessionsRequest, opts ...http.CallOption) (rsp *ListSessionsResponse, err error)
+	// OpenSessionFile OpenSessionFile 用后端所在机器的默认程序打开文件。
+	OpenSessionFile(ctx context.Context, req *OpenSessionFileRequest, opts ...http.CallOption) (rsp *OpenSessionFileResponse, err error)
 	// RetryMerge RetryMerge 重试合并失败场次，合并在后台进行。
 	RetryMerge(ctx context.Context, req *RetryMergeRequest, opts ...http.CallOption) (rsp *RetryMergeResponse, err error)
+	// RevealSessionFile RevealSessionFile 在后端所在机器的文件管理器中定位文件；id 为空时打开录像根目录。
+	RevealSessionFile(ctx context.Context, req *RevealSessionFileRequest, opts ...http.CallOption) (rsp *RevealSessionFileResponse, err error)
 }
 
 type SessionServiceHTTPClientImpl struct {
@@ -181,6 +231,24 @@ func (c *SessionServiceHTTPClientImpl) ListSessions(ctx context.Context, in *Lis
 	return &out, nil
 }
 
+// OpenSessionFile OpenSessionFile 用后端所在机器的默认程序打开文件。
+func (c *SessionServiceHTTPClientImpl) OpenSessionFile(ctx context.Context, in *OpenSessionFileRequest, opts ...http.CallOption) (*OpenSessionFileResponse, error) {
+	var out OpenSessionFileResponse
+	pattern := "/v1/sessions/open"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationSessionServiceOpenSessionFile),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // RetryMerge RetryMerge 重试合并失败场次，合并在后台进行。
 func (c *SessionServiceHTTPClientImpl) RetryMerge(ctx context.Context, in *RetryMergeRequest, opts ...http.CallOption) (*RetryMergeResponse, error) {
 	var out RetryMergeResponse
@@ -190,6 +258,24 @@ func (c *SessionServiceHTTPClientImpl) RetryMerge(ctx context.Context, in *Retry
 		http.Accept("application/protojson"),
 		http.ContentType("application/protojson"),
 		http.Operation(OperationSessionServiceRetryMerge),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// RevealSessionFile RevealSessionFile 在后端所在机器的文件管理器中定位文件；id 为空时打开录像根目录。
+func (c *SessionServiceHTTPClientImpl) RevealSessionFile(ctx context.Context, in *RevealSessionFileRequest, opts ...http.CallOption) (*RevealSessionFileResponse, error) {
+	var out RevealSessionFileResponse
+	pattern := "/v1/sessions/reveal"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationSessionServiceRevealSessionFile),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)

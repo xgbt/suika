@@ -245,6 +245,44 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/session.v1.RetryMergeResponse'
+    /v1/sessions/open:
+        post:
+            tags:
+                - SessionService
+            description: OpenSessionFile 用后端所在机器的默认程序打开文件。
+            operationId: SessionService_OpenSessionFile
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/session.v1.OpenSessionFileRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/session.v1.OpenSessionFileResponse'
+    /v1/sessions/reveal:
+        post:
+            tags:
+                - SessionService
+            description: RevealSessionFile 在后端所在机器的文件管理器中定位文件；id 为空时打开录像根目录。
+            operationId: SessionService_RevealSessionFile
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/session.v1.RevealSessionFileRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/session.v1.RevealSessionFileResponse'
 components:
     schemas:
         account.v1.AccountInfo:
@@ -513,6 +551,19 @@ components:
                         $ref: '#/components/schemas/session.v1.Session'
                 nextPageToken:
                     type: string
+        session.v1.OpenSessionFileRequest:
+            required:
+                - id
+                - name
+            type: object
+            properties:
+                id:
+                    type: string
+                name:
+                    type: string
+        session.v1.OpenSessionFileResponse:
+            type: object
+            properties: {}
         session.v1.RetryMergeRequest:
             required:
                 - id
@@ -525,6 +576,16 @@ components:
             properties:
                 session:
                     $ref: '#/components/schemas/session.v1.Session'
+        session.v1.RevealSessionFileRequest:
+            type: object
+            properties:
+                id:
+                    type: string
+                name:
+                    type: string
+        session.v1.RevealSessionFileResponse:
+            type: object
+            properties: {}
         session.v1.Session:
             type: object
             properties:
@@ -600,4 +661,4 @@ tags:
     - name: SessionService
       description: |-
         SessionService 管理录制完毕的历史场次（录制中的不可见）。文件内容经 HTTP
-         GET /v1/sessions/file?id=&name=[&download=1] 读取（支持 Range）。
+         GET /v1/sessions/file?id=&name= 读取（支持 Range）。

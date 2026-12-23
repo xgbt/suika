@@ -11,10 +11,12 @@ import (
 	"suika/internal/biz"
 	"suika/internal/conf"
 
+	"github.com/adrg/xdg"
 	"github.com/go-kratos/kratos/v3/log"
 )
 
-const defaultRecordRoot = "./recordings" // 默认录制目录
+// 默认录制目录：系统“视频”目录下的 Suika。
+var defaultRecordRoot = filepath.Join(xdg.UserDirs.Videos, "Suika")
 
 // recorderRepo 实现 biz.RecorderRepo：录制目录布局、FLV 拉流写入、meta.json 簿记与收尾合并。
 //

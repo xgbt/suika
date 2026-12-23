@@ -15,7 +15,7 @@ import {
   Typography,
 } from 'antd';
 import type { TableProps } from 'antd';
-import { ReloadOutlined } from '@ant-design/icons';
+import { FolderOpenOutlined, ReloadOutlined } from '@ant-design/icons';
 import { FileType, SessionStatus, sessionsApi } from '../api/sessions';
 import type { Session, SessionFile, Timestamp } from '../api/sessions';
 import { formatBytes, formatDuration } from '../format';
@@ -110,12 +110,26 @@ export default function SessionList() {
     await load();
   }
 
+  async function openLocal(action: () => Promise<unknown>) {
+    try {
+      await action();
+    } catch (e: unknown) {
+      message.error((e as Error).message ?? '打开失败');
+    }
+  }
+
   function renderActions(session: Session) {
+    const video = session.files?.find((f) => f.type === FileType.FILE_TYPE_VIDEO);
     return (
       <Space size={0}>
         <Button type="link" size="small" onClick={() => setDetailId(session.id)}>
           详情
         </Button>
+        {video ? (
+          <Button type="link" size="small" onClick={() => openLocal(() => sessionsApi.reveal(session.id, video.name))}>
+            打开文件夹
+          </Button>
+        ) : null}
         {session.status === SessionStatus.SESSION_STATUS_PARTIAL ? (
           <Button
             type="link"
@@ -158,7 +172,7 @@ export default function SessionList() {
     { title: '大小', width: 100, render: (_, s) => formatBytes(s.size_bytes ?? 0) },
     { title: '清晰度', width: 90, render: (_, s) => formatQuality(s) },
     { title: '状态', width: 100, render: (_, s) => statusTag(s.status) },
-    { title: '操作', width: 210, render: (_, s) => renderActions(s) },
+    { title: '操作', width: 280, render: (_, s) => renderActions(s) },
   ];
 
   const fileColumns: TableProps<SessionFile>['columns'] = [
@@ -171,16 +185,19 @@ export default function SessionList() {
     { title: '时长', width: 90, render: (_, f) => formatDuration(f.duration_ms ?? 0) },
     {
       title: '操作',
-      width: 120,
+      width: 270,
       render: (_, f) => (
         <Space size={0}>
           {f.type === FileType.FILE_TYPE_VIDEO ? (
             <Button type="link" size="small" onClick={() => setPlaying(f)}>
-              播放
+              预览
             </Button>
           ) : null}
-          <Button type="link" size="small" href={sessionsApi.fileUrl(detailId, f.name, true)}>
-            下载
+          <Button type="link" size="small" onClick={() => openLocal(() => sessionsApi.open(detailId, f.name))}>
+            本地打开
+          </Button>
+          <Button type="link" size="small" onClick={() => openLocal(() => sessionsApi.reveal(detailId, f.name))}>
+            在文件夹中显示
           </Button>
         </Space>
       ),
@@ -221,6 +238,9 @@ export default function SessionList() {
           <Button icon={<ReloadOutlined />} onClick={load}>
             刷新
           </Button>
+          <Button icon={<FolderOpenOutlined />} onClick={() => openLocal(() => sessionsApi.reveal())}>
+            打开录像目录
+          </Button>
         </Space>
         <Space>
           <Button size="small" disabled={pageTokens.length === 1} onClick={() => setPageTokens((t) => t.slice(0, -1))}>
@@ -242,7 +262,7 @@ export default function SessionList() {
         scroll={{ x: 960 }}
       />
 
-      <Drawer title={detail?.title || '场次详情'} size={720} open={!!detail} onClose={() => setDetailId('')}>
+      <Drawer title={detail?.title || '场次详情'} size={820} open={!!detail} onClose={() => setDetailId('')}>
         {detail ? (
           <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
             <Descriptions

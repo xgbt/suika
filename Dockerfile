@@ -1,9 +1,8 @@
-FROM golang:1.25 AS builder
+FROM golang:1.26 AS builder
 
 COPY . /src
 WORKDIR /src
 
-# cgo is required by mattn/go-sqlite3; gcc ships with the golang image.
 RUN GOPROXY=https://goproxy.cn make build
 
 FROM debian:stable-slim
@@ -24,7 +23,8 @@ EXPOSE 9000
 # Mount your config directory here (config.yaml + optional credentials.yaml).
 VOLUME /data/conf
 
-# Runtime data lives relative to WORKDIR: sqlite in ./data/suika.db and
-# recordings in ./recordings — mount volumes at /app/data and
-# /app/recordings to persist them.
+# In the mounted config, listen on 0.0.0.0 and set data.database.source to
+# ./data/suika.db and recorder.record_root to ./recordings (relative to
+# WORKDIR), then mount volumes at /app/data and /app/recordings.
+# The API has no authentication: publish the ports only to trusted networks.
 CMD ["./suika", "-conf", "/data/conf"]

@@ -10,11 +10,12 @@ import (
 	"suika/internal/biz"
 	"suika/internal/conf"
 	"suika/internal/data/bili"
+	"suika/internal/data/desktop"
 	"suika/internal/data/recorder"
 
 	"github.com/go-kratos/kratos/v3/log"
 	"github.com/google/wire"
-	"gorm.io/driver/sqlite"
+	"github.com/libtnb/sqlite"
 	"gorm.io/gorm"
 )
 
@@ -28,6 +29,7 @@ var ProviderSet = wire.NewSet(
 	NewRoomRepo,
 	NewCredentialRepo,
 	NewPassportClient,
+	NewDesktop,
 )
 
 // Data 持有长生命周期的存储/平台客户端（模板惯例）：共享的 sqlite
@@ -47,6 +49,10 @@ func NewLiveClient(d *Data) biz.LiveClient {
 
 func NewPassportClient() biz.PassportClient {
 	return bili.NewPassportClient()
+}
+
+func NewDesktop() biz.Desktop {
+	return desktop.Desktop{}
 }
 
 func NewRecorderRepo(d *Data, c *conf.Recorder) biz.RecorderRepo {
@@ -130,14 +136,18 @@ func loadCredentialCookie(db *gorm.DB) (string, error) {
 func openDatabase(c *conf.Data_Database) (*gorm.DB, error) {
 	source := c.GetSource()
 	if source == "" {
-		return nil, fmt.Errorf("data: database source is empty")
+		configDir, err := os.UserConfigDir()
+		if err != nil {
+			return nil, fmt.Errorf("data: locate user config directory: %w", err)
+		}
+		source = filepath.Join(configDir, "Suika", "suika.db")
 	}
 
 	filePath, err := ensureSQLiteDir(source)
 	if err != nil {
 		return nil, err
 	}
-	db, err := gorm.Open(sqlite.Open(filePath), &gorm.Config{})
+	db, err := gorm.Open(sqlite.Open(filePath), &gorm.Config{TranslateError: true})
 	if err != nil {
 		return nil, fmt.Errorf("data: open sqlite database %q: %w", filePath, err)
 	}

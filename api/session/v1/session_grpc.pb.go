@@ -19,10 +19,12 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	SessionService_ListSessions_FullMethodName  = "/session.v1.SessionService/ListSessions"
-	SessionService_GetSession_FullMethodName    = "/session.v1.SessionService/GetSession"
-	SessionService_DeleteSession_FullMethodName = "/session.v1.SessionService/DeleteSession"
-	SessionService_RetryMerge_FullMethodName    = "/session.v1.SessionService/RetryMerge"
+	SessionService_ListSessions_FullMethodName      = "/session.v1.SessionService/ListSessions"
+	SessionService_GetSession_FullMethodName        = "/session.v1.SessionService/GetSession"
+	SessionService_DeleteSession_FullMethodName     = "/session.v1.SessionService/DeleteSession"
+	SessionService_RetryMerge_FullMethodName        = "/session.v1.SessionService/RetryMerge"
+	SessionService_RevealSessionFile_FullMethodName = "/session.v1.SessionService/RevealSessionFile"
+	SessionService_OpenSessionFile_FullMethodName   = "/session.v1.SessionService/OpenSessionFile"
 )
 
 // SessionServiceClient is the client API for SessionService service.
@@ -30,13 +32,17 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // SessionService 管理录制完毕的历史场次（录制中的不可见）。文件内容经 HTTP
-// GET /v1/sessions/file?id=&name=[&download=1] 读取（支持 Range）。
+// GET /v1/sessions/file?id=&name= 读取（支持 Range）。
 type SessionServiceClient interface {
 	ListSessions(ctx context.Context, in *ListSessionsRequest, opts ...grpc.CallOption) (*ListSessionsResponse, error)
 	GetSession(ctx context.Context, in *GetSessionRequest, opts ...grpc.CallOption) (*GetSessionResponse, error)
 	DeleteSession(ctx context.Context, in *DeleteSessionRequest, opts ...grpc.CallOption) (*DeleteSessionResponse, error)
 	// RetryMerge 重试合并失败场次，合并在后台进行。
 	RetryMerge(ctx context.Context, in *RetryMergeRequest, opts ...grpc.CallOption) (*RetryMergeResponse, error)
+	// RevealSessionFile 在后端所在机器的文件管理器中定位文件；id 为空时打开录像根目录。
+	RevealSessionFile(ctx context.Context, in *RevealSessionFileRequest, opts ...grpc.CallOption) (*RevealSessionFileResponse, error)
+	// OpenSessionFile 用后端所在机器的默认程序打开文件。
+	OpenSessionFile(ctx context.Context, in *OpenSessionFileRequest, opts ...grpc.CallOption) (*OpenSessionFileResponse, error)
 }
 
 type sessionServiceClient struct {
@@ -87,18 +93,42 @@ func (c *sessionServiceClient) RetryMerge(ctx context.Context, in *RetryMergeReq
 	return out, nil
 }
 
+func (c *sessionServiceClient) RevealSessionFile(ctx context.Context, in *RevealSessionFileRequest, opts ...grpc.CallOption) (*RevealSessionFileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RevealSessionFileResponse)
+	err := c.cc.Invoke(ctx, SessionService_RevealSessionFile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sessionServiceClient) OpenSessionFile(ctx context.Context, in *OpenSessionFileRequest, opts ...grpc.CallOption) (*OpenSessionFileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(OpenSessionFileResponse)
+	err := c.cc.Invoke(ctx, SessionService_OpenSessionFile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SessionServiceServer is the server API for SessionService service.
 // All implementations must embed UnimplementedSessionServiceServer
 // for forward compatibility.
 //
 // SessionService 管理录制完毕的历史场次（录制中的不可见）。文件内容经 HTTP
-// GET /v1/sessions/file?id=&name=[&download=1] 读取（支持 Range）。
+// GET /v1/sessions/file?id=&name= 读取（支持 Range）。
 type SessionServiceServer interface {
 	ListSessions(context.Context, *ListSessionsRequest) (*ListSessionsResponse, error)
 	GetSession(context.Context, *GetSessionRequest) (*GetSessionResponse, error)
 	DeleteSession(context.Context, *DeleteSessionRequest) (*DeleteSessionResponse, error)
 	// RetryMerge 重试合并失败场次，合并在后台进行。
 	RetryMerge(context.Context, *RetryMergeRequest) (*RetryMergeResponse, error)
+	// RevealSessionFile 在后端所在机器的文件管理器中定位文件；id 为空时打开录像根目录。
+	RevealSessionFile(context.Context, *RevealSessionFileRequest) (*RevealSessionFileResponse, error)
+	// OpenSessionFile 用后端所在机器的默认程序打开文件。
+	OpenSessionFile(context.Context, *OpenSessionFileRequest) (*OpenSessionFileResponse, error)
 	mustEmbedUnimplementedSessionServiceServer()
 }
 
@@ -120,6 +150,12 @@ func (UnimplementedSessionServiceServer) DeleteSession(context.Context, *DeleteS
 }
 func (UnimplementedSessionServiceServer) RetryMerge(context.Context, *RetryMergeRequest) (*RetryMergeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RetryMerge not implemented")
+}
+func (UnimplementedSessionServiceServer) RevealSessionFile(context.Context, *RevealSessionFileRequest) (*RevealSessionFileResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RevealSessionFile not implemented")
+}
+func (UnimplementedSessionServiceServer) OpenSessionFile(context.Context, *OpenSessionFileRequest) (*OpenSessionFileResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method OpenSessionFile not implemented")
 }
 func (UnimplementedSessionServiceServer) mustEmbedUnimplementedSessionServiceServer() {}
 func (UnimplementedSessionServiceServer) testEmbeddedByValue()                        {}
@@ -214,6 +250,42 @@ func _SessionService_RetryMerge_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SessionService_RevealSessionFile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RevealSessionFileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SessionServiceServer).RevealSessionFile(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SessionService_RevealSessionFile_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SessionServiceServer).RevealSessionFile(ctx, req.(*RevealSessionFileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SessionService_OpenSessionFile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(OpenSessionFileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SessionServiceServer).OpenSessionFile(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SessionService_OpenSessionFile_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SessionServiceServer).OpenSessionFile(ctx, req.(*OpenSessionFileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SessionService_ServiceDesc is the grpc.ServiceDesc for SessionService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -236,6 +308,14 @@ var SessionService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RetryMerge",
 			Handler:    _SessionService_RetryMerge_Handler,
+		},
+		{
+			MethodName: "RevealSessionFile",
+			Handler:    _SessionService_RevealSessionFile_Handler,
+		},
+		{
+			MethodName: "OpenSessionFile",
+			Handler:    _SessionService_OpenSessionFile_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

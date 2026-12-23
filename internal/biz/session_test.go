@@ -20,7 +20,7 @@ func TestRetryMergeRefusedWhileRoomIsLive(t *testing.T) {
 	}
 	reg.Add(Room{RoomID: 42})
 	reg.ApplyRoomInfo(ctx, 42, &RoomInfo{RoomID: 42, Live: true})
-	uc := NewSessionUsecase(&RepoOptions{SessionRepo: partialSessionRepo{}}, reg, newReadyStorageGuard(t))
+	uc := NewSessionUsecase(&RepoOptions{SessionRepo: partialSessionRepo{}}, reg, newReadyStorageGuard(t), nil)
 
 	if _, err := uc.RetryMerge(ctx, "a/b/c"); !errors.Is(err, ErrSessionRoomLive) {
 		t.Fatalf("RetryMerge while live = %v, want room live", err)

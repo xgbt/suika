@@ -1,7 +1,7 @@
 # Repository Guidelines
 
 ## Project Structure & Module Organization
-Suika is a Go 1.25/Kratos v3 service for Bilibili room management and recording.
+Suika is a Go 1.26/Kratos v3 service for Bilibili room management and recording.
 
 - `api/<domain>/v1/`: protobuf contracts, error reasons, and generated bindings.
 - `cmd/suika/`: entrypoint and Wire assembly.
@@ -26,7 +26,7 @@ cd web && npm install && npm run dev    # proxy /v1 to :8000
 cd web && npm run build && npm run lint
 ```
 
-Use `-mod=mod` for direct Go commands. SQLite requires cgo; no Go linter or coverage threshold exists.
+Use `-mod=mod` for direct Go commands. SQLite is pure Go (no cgo); no Go linter or coverage threshold exists.
 
 ## Coding Style & Naming Conventions
 Use `gofmt` and standard Go naming. Keep Kratos layers separate: `service` handles DTOs, `biz` owns domain rules, `data` owns persistence/providers, and only `cmd` wires them. Name types `<Resource>Repo`, `<Resource>Usecase`, and `<Resource>Service`; conversions `to<Resource>PO`/`to<Resource>DO`; errors `Err<Resource><Cause>`.

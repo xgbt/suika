@@ -58,7 +58,7 @@ flowchart TB
 | `stats.go` | `statsStore` / `sessionStats`：按房间的写入进度（当前文件、已写字节、下载速度），即 `SessionStatsRepo` 的实现 |
 | `merge.go` | `MergeSessionFiles`：分段 FLV 合并（第 2 段起跳文件头、所有 onMetaData 一律跳过、段首重新注入的序列头时间戳平移到合并边界）与分段弹幕按 part 顺序拼接 |
 | `session.go` | `SessionRepo`：扫描 meta.json 提供录制完毕场次的查询、删除、后台重试合并（不另建索引、不加锁） |
-| `storage.go` | `StorageRepo`：定位 `record_root` 最近的已存在祖先并用 `statfs` 的 `Bavail` 读取非特权用户实际可用空间 |
+| `storage.go` | `StorageRepo`：定位 `record_root` 最近的已存在祖先并读取非特权用户实际可用空间（`statfs_unix.go` / `statfs_windows.go`） |
 
 ## 三种生命周期
 

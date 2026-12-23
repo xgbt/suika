@@ -7,7 +7,6 @@ import (
 
 	"suika/internal/biz"
 
-	sqlite3 "github.com/mattn/go-sqlite3"
 	"gorm.io/gorm"
 )
 
@@ -108,7 +107,7 @@ func (r *roomRepo) ListRooms(ctx context.Context, queryOpt biz.ListQuery) ([]*bi
 func (r *roomRepo) CreateRoom(ctx context.Context, room *biz.Room) (*biz.Room, error) {
 	po := toRoomPO(room)
 	if err := r.data.db.WithContext(ctx).Create(po).Error; err != nil {
-		if isRoomConstraintError(err) {
+		if stderrors.Is(err, gorm.ErrDuplicatedKey) {
 			return nil, biz.ErrRoomAlreadyExists
 		}
 		return nil, err
@@ -146,11 +145,4 @@ func (r *roomRepo) DeleteRoom(ctx context.Context, roomID int64) error {
 	}
 
 	return nil
-}
-
-// isRoomConstraintError 判断 err 是否为 sqlite 约束冲突，
-// 即 room_id 主键已存在。
-func isRoomConstraintError(err error) bool {
-	var sqliteErr sqlite3.Error
-	return stderrors.As(err, &sqliteErr) && sqliteErr.Code == sqlite3.ErrConstraint
 }

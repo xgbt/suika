@@ -1,12 +1,14 @@
 package server
 
 import (
+	nethttp "net/http"
 	"time"
 
 	accountv1 "suika/api/account/v1"
 	v1 "suika/api/room/v1"
 	sessionv1 "suika/api/session/v1"
 	"suika/internal/conf"
+	"suika/internal/middleware"
 	"suika/internal/service"
 
 	"github.com/go-kratos/kratos/v3/middleware/recovery"
@@ -20,6 +22,11 @@ import (
 // NewHTTPServer 创建 HTTP 服务器。
 func NewHTTPServer(c *conf.Server, room *service.RoomService, account *service.AccountService, session *service.SessionService) *http.Server {
 	opts := []http.ServerOption{
+		// 服务无鉴权：拒绝跨站写请求，防止任意网页操作本地服务。
+		http.Filter(
+			nethttp.NewCrossOriginProtection().Handler,
+			middleware.LoopbackHost(c.GetHttp().GetAddr()),
+		),
 		http.Timeout(15 * time.Second),
 		http.Middleware(
 			recovery.Recovery(),

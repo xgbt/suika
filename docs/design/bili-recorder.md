@@ -17,7 +17,7 @@ Session policy / Reconcile）。
   → 录制中：断流自动重连（独立 CDN 瞬态预算）、按关键帧定时切段、健康巡检
   → 全局磁盘保护：record_root 可用空间 ≤5% 时阻止新会话并停止当前会话
   → 下播/收尾：meta.json 定稿，所有分段合并为单个 FLV（纯 Go，无外部工具），删除源分段
-  → 文件落本地磁盘（record_root，默认 ./recordings）
+  → 文件落本地磁盘（record_root，默认系统“视频”目录下的 Suika）
   → 房间 CRUD + 运行状态 API：RoomService（HTTP/gRPC）
   → Web 管理界面：React + Ant Design SPA（web/，调 HTTP API）
 ```
@@ -251,7 +251,7 @@ cmd/suika/
   wire.go / wire_gen.go  Wire 接线（wire_gen.go 禁止手改，go generate 重新生成）
 
 configs/
-  config.yaml            data.database 指向 sqlite（./data/suika.db）；recorder 段
+  config.yaml            data.database 指向 sqlite（默认用户配置目录）；recorder 段
                          不含房间列表（房间在 sqlite 的 rooms 表，经 CRUD API 管理）；
                          cookie / merge_enabled 均已废弃不再读取（§7.3、§7.4）
 
@@ -273,7 +273,7 @@ web/                     管理界面前端（React 19 + TypeScript + Vite + Ant
 | 缝 | 声明（biz） | 实现（data） | 职责 |
 |---|---|---|---|
 | 文件存储缝 | `RecorderRepo`（daemon 用：PrepareSession / PumpSession / FinishSession / RecoverPending），**内嵌**窄接口 `SessionStatsRepo`（仅 Stats，room API 专用） | `recorderRepo`（`NewRecorderRepo(d *Data, c *conf.Recorder)` 返回接口，实现分布在 recorder.go / paths.go / meta.go / recorder_pump.go / pump_monitor.go / segment.go / dedup.go / stats.go / merge.go；meta.json 与合并产物的原子写走 `internal/utils/file.go`） | 文件布局、FLV 泵送、meta.json、JSONL、收尾合并 |
-| 房间存储缝 | `RoomRepo`（GetByRoomID / ListRooms(ListQuery) / CreateRoom / UpdateRoom / DeleteRoom） | `roomRepo`（`NewRoomRepo(d *Data)` 返回接口；gorm + mattn sqlite） | rooms 表 CRUD、ListQuery → SQL 等值过滤；UpdateRoom 仅供平台信息回写 |
+| 房间存储缝 | `RoomRepo`（GetByRoomID / ListRooms(ListQuery) / CreateRoom / UpdateRoom / DeleteRoom） | `roomRepo`（`NewRoomRepo(d *Data)` 返回接口；gorm + libtnb/sqlite（纯 Go）） | rooms 表 CRUD、ListQuery → SQL 等值过滤；UpdateRoom 仅供平台信息回写 |
 | 平台缝 | `LiveClient`（GetRoomInfo / OpenLiveStream / DanmakuConn） | `liveClient`（`NewLiveClient(d *Data)` 返回接口） | 全部 B 站直播 HTTP API 与弹幕 WS 流量、风控 |
 | 凭据存储缝 | `CredentialRepo`（GetCredential / SaveCredential / DeleteCredential） | `credentialRepo`（`NewCredentialRepo(d *Data)` 返回接口；credentials 表单例行） | 登录凭据持久化；Save/Delete 落库后热替换内存 cookie |
 | 账号平台缝 | `PassportClient`（CreateQRLogin / PollQRLogin / AccountInfo） | `passportClient`（`NewPassportClient()` 返回接口，不依赖 `*Data`；实现在 bili/passport.go） | passport QR 登录与 nav 核验；刻意不走 riskGuard（无 WBI 签名、无重试） |
@@ -786,7 +786,7 @@ cookie 过期不是错误：表现为拉流拿不到原画 → 自动降档并�
 ### 6.1 目录与命名
 
 ```
-<record_root>/                              默认 ./recordings，可配置
+<record_root>/                              默认系统“视频”目录下的 Suika，可配置
   <room_id>_<主播名>/                        主播名经 sanitizeSegment 清洗
     <YYYY-MM-DD>/                           开播日期（live_start_time）
       <YYYYMMDD>_<HHMM>_<直播标题>_part1.flv
@@ -893,7 +893,7 @@ message Recorder {
   // 配置不持有房间（字段号 1 空置保留）。
   string cookie = 2 [deprecated = true];  // 已废弃：凭据来自扫码登录写入
                                           // credentials 表，此字段不再被读取
-  string record_root = 3;     // 默认 ./recordings
+  string record_root = 3;     // 默认系统“视频”目录下的 Suika
   optional bool merge_enabled = 8 [deprecated = true];  // 已废弃：会话收尾
                                           // 总是合并，此字段不再被读取
 }
@@ -906,9 +906,8 @@ message Recorder {
 `[deprecated = true]`，读取路径已删，留着只为在启动时对仍在配置里设置
 它们的部署打一条 warn（`internal/data/data.go`）。
 
-**数据库**：只支持 sqlite（driver 不做配置），`openDatabase` 在 source
-为空时启动失败；source 即 sqlite 文件路径（config.yaml 配
-`./data/suika.db`）；gorm 连接池固定单连接，避免嵌入式库上的
+**数据库**：只支持 sqlite（driver 不做配置），source 即 sqlite 文件路径，
+留空时为用户配置目录下的 `Suika/suika.db`；gorm 连接池固定单连接，避免嵌入式库上的
 SQLITE_BUSY。source 的路径校验规则（`sqliteFilePath`）：
 
 - 容忍并剥离单个 `file:` 前缀；拒绝带 authority 的 `file://...` URI；
@@ -925,7 +924,7 @@ SQLITE_BUSY。source 的路径校验规则（`sqliteFilePath`）：
 
 | 配置项 | 代码默认 | 应用位置 |
 |---|---|---|
-| record_root | ./recordings | data.NewRecorderRepo |
+| record_root | <系统视频目录>/Suika | data.NewRecorderRepo |
 | server http/grpc addr | kratos 内置默认 | server.NewHTTPServer / NewGRPCServer |
 
 行为调优不做配置，全部是代码常量：
@@ -1063,7 +1062,7 @@ ErrRoomInvalidArgument。
 biz 层对应 `ErrRoomNotFound`（errors.NotFound）/
 `ErrRoomInvalidArgument`（errors.BadRequest）/
 `ErrRoomAlreadyExists`（errors.Conflict，409）；重复 room_id 由 sqlite
-主键约束兜底（mattn/go-sqlite3 的 ErrConstraint → AlreadyExists）。
+主键约束兜底（gorm.ErrDuplicatedKey → AlreadyExists）。
 `ErrStreamTransient` / `ErrRiskControl` 仅作内部分类哨兵，不出 API。
 
 biz ↔ proto 枚举映射（`service.toRoomDTO`，五个 RPC 共用）：
@@ -1143,7 +1142,7 @@ account.proto 手工对齐（`web/src/api/auth.ts`），改 proto 时需同步�
 | WS 假死（半开连接） | 90s 读超时强制重连；兜底轮询（600s±10%）保底发现开播 |
 | 多主播同时开播 | 各房间录制会话直接并行运行，无并发上限（`max_concurrent` 配置已移除）；所有房间共享同一个文件系统 5% 门控 |
 | recorder 配置缺失/rooms 表为空 | NewData/NewRecorderRepo/NewRecorderUsecase 均容忍 nil recorder conf；rooms 表空 → Run 记 warn 空转但对后续变更保持响应；经 CRUD 加房后立即开始监控（§8.1） |
-| data.database.source 缺失或非法 | NewData 启动失败：source 非空且通过路径校验（§7.1）；sqlite 打不开同样启动失败 |
+| data.database.source 非法 | NewData 启动失败：留空用默认路径，非空须通过路径校验（§7.1）；sqlite 打不开同样启动失败 |
 | 录制中关闭房间的录制 | 优雅停止会话：关 FLV、刷弹幕、finalize meta、合并跑完（30s grace），监控保留；再开启录制时若在播立即恢复录制（§8.1） |
 | 录制中删除房间 | 先优雅停止会话，再停止监控、删除房间记录；已录制文件保留，迟到的注册表状态写入自动忽略 |
 | 无活动场次时弹幕到达 | Events 缓冲（4096）满即丢弃，不阻塞 WS 读循环 |
@@ -1197,33 +1196,33 @@ B 站 HTTP 测试通过 `httptest` 本地回环服务验证。
 
 Go 依赖（go.mod 直接依赖）：`github.com/gorilla/websocket` v1.5.3
 （弹幕 WS）、`github.com/andybalholm/brotli` v1.2.2（protover3 解压）、
-`gorm.io/gorm` v1.31.2 + `gorm.io/driver/sqlite` v1.6.0（房间持久化；
-driver 底层是 `github.com/mattn/go-sqlite3`，**需 cgo**，go.mod 中为
-直接依赖）、`go.einride.tech/aip` v0.86.3（CRUD 的 pagination /
+`gorm.io/gorm` v1.31.2 + `github.com/libtnb/sqlite` v1.3.0（房间持久化；
+底层是纯 Go 的 `modernc.org/sqlite`，无需 cgo）、`github.com/adrg/xdg`（系统
+视频目录）、`go.einride.tech/aip` v0.86.3（CRUD 的 pagination /
 fieldmask / fieldbehavior）、`go.uber.org/automaxprocs` v1.6.0、
 `google.golang.org/{protobuf,grpc}` 与 genproto googleapis/api；框架为
 `github.com/go-kratos/kratos/v3`（另有 contrib/otel 用于日志 trace
-属性提取）。Go 1.25.x。
+属性提取）。Go 1.26.x。
 
 前端依赖（web/，与 Go 构建无关）：React 19 / react-dom、Ant Design 6
 （antd + @ant-design/icons）、Vite 8、TypeScript 6；`npm install` +
 `npm run dev` 起开发服务器（API 经 vite 代理转发，见 §8）。
 
-运行时会在工作目录按 `data.database.source` 打开 sqlite 文件
-（默认 `./data/suika.db`）：路径校验 + 父目录自动创建，AutoMigrate
-rooms / credentials 表，单连接访问。`/data/` 已入 .gitignore，db 文件不进仓库。
+运行时按 `data.database.source` 打开 sqlite 文件（留空为用户配置目录下的
+`Suika/suika.db`）：路径校验 + 父目录自动创建，AutoMigrate
+rooms / credentials 表，单连接访问。
 
 外部二进制：无。录制与收尾合并全部为纯 Go 实现，不依赖任何外部工具。
 
 本地运行：
 
-从项目根目录启动/调试；默认 `-conf ./configs`。SQLite 与录制目录的相对路径
-均相对工作目录，而非配置目录。从其他目录启动会使用另一份数据。
+从项目根目录启动/调试；默认 `-conf ./configs`。配置里写相对路径时，相对的是
+工作目录，而非配置目录；留空则使用系统目录。
 
 ```bash
 make init                                  # 首次安装 wire/buf
 go run ./cmd/suika -conf ./configs         # HTTP :8000 / gRPC :9000，
-                                           # 首次运行自动建 ./data/suika.db
+                                           # 首次运行自动建数据库
 # 登录态：cd web && npm install && npm run dev 起前端，
 # 顶栏"登录"用哔哩哔哩 App 扫码（凭据进 credentials 表即时生效，§7.3）
 curl -X POST localhost:8000/v1/rooms/list -d '{}'              # 冒烟检查

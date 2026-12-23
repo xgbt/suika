@@ -10,8 +10,9 @@ export default defineConfig({
   server: {
     proxy: {
       '/v1': {
-        target: 'http://localhost:8000',
-        changeOrigin: true,
+        target: 'http://127.0.0.1:8000',
+        // 保留原 Host，后端据此与 Origin 比对拒绝跨站请求。
+        changeOrigin: false,
       },
     },
   },

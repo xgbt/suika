@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"mime"
 	"net/http"
 	"time"
 
@@ -80,7 +79,21 @@ func (s *SessionService) RetryMerge(ctx context.Context, req *v1.RetryMergeReque
 	return &v1.RetryMergeResponse{Session: toSessionDTO(session)}, nil
 }
 
-// ServeFile 处理 GET /v1/sessions/file，支持 Range；带 download 参数时作为附件下载。
+func (s *SessionService) RevealSessionFile(ctx context.Context, req *v1.RevealSessionFileRequest) (*v1.RevealSessionFileResponse, error) {
+	if err := s.uc.RevealFile(ctx, req.GetId(), req.GetName()); err != nil {
+		return nil, err
+	}
+	return &v1.RevealSessionFileResponse{Empty: &emptypb.Empty{}}, nil
+}
+
+func (s *SessionService) OpenSessionFile(ctx context.Context, req *v1.OpenSessionFileRequest) (*v1.OpenSessionFileResponse, error) {
+	if err := s.uc.OpenFile(ctx, req.GetId(), req.GetName()); err != nil {
+		return nil, err
+	}
+	return &v1.OpenSessionFileResponse{Empty: &emptypb.Empty{}}, nil
+}
+
+// ServeFile 处理 GET /v1/sessions/file，供内置播放器读取，支持 Range。
 func (s *SessionService) ServeFile(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query()
 	file, err := s.uc.GetSessionFile(r.Context(), params.Get("id"), params.Get("name"))
@@ -94,9 +107,6 @@ func (s *SessionService) ServeFile(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	if params.Has("download") {
-		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": file.Name}))
-	}
 	http.ServeFile(w, r, file.Path)
 }
 

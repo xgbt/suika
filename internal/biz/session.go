@@ -85,16 +85,52 @@ type SessionRepo interface {
 	DeleteSession(ctx context.Context, id string) error
 	// StartMerge 在后台合并场次分段，立即返回。
 	StartMerge(ctx context.Context, id string) error
+	// RecordRoot 返回录制根目录，不存在时创建。
+	RecordRoot() (string, error)
+}
+
+// Desktop 调用后端所在机器的桌面环境。
+type Desktop interface {
+	// Reveal 在文件管理器中定位文件。
+	Reveal(path string) error
+	// Open 用默认程序打开文件或目录。
+	Open(path string) error
 }
 
 type SessionUsecase struct {
 	opts     *RepoOptions
 	registry *RoomRegistry
 	storage  *StorageGuard
+	desktop  Desktop
 }
 
-func NewSessionUsecase(opts *RepoOptions, reg *RoomRegistry, storage *StorageGuard) *SessionUsecase {
-	return &SessionUsecase{opts: opts, registry: reg, storage: storage}
+func NewSessionUsecase(opts *RepoOptions, reg *RoomRegistry, storage *StorageGuard, desktop Desktop) *SessionUsecase {
+	return &SessionUsecase{opts: opts, registry: reg, storage: storage, desktop: desktop}
+}
+
+// RevealFile 在文件管理器中定位场次文件；id 为空时打开录制根目录。
+func (uc *SessionUsecase) RevealFile(ctx context.Context, id, name string) error {
+	if id == "" {
+		root, err := uc.opts.SessionRepo.RecordRoot()
+		if err != nil {
+			return err
+		}
+		return uc.desktop.Open(root)
+	}
+	file, err := uc.GetSessionFile(ctx, id, name)
+	if err != nil {
+		return err
+	}
+	return uc.desktop.Reveal(file.Path)
+}
+
+// OpenFile 用默认程序打开场次文件。
+func (uc *SessionUsecase) OpenFile(ctx context.Context, id, name string) error {
+	file, err := uc.GetSessionFile(ctx, id, name)
+	if err != nil {
+		return err
+	}
+	return uc.desktop.Open(file.Path)
 }
 
 func (uc *SessionUsecase) ListSessions(ctx context.Context, query SessionQuery) ([]*Session, error) {

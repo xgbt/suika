@@ -47,6 +47,10 @@ func (repo *recorderRepo) sessionByID(id string) (sessionLayout, *sessionMeta, e
 	return lay, meta, nil
 }
 
+func (repo *recorderRepo) RecordRoot() (string, error) {
+	return repo.recordRoot, os.MkdirAll(repo.recordRoot, 0o755)
+}
+
 func (repo *recorderRepo) ListSessions(ctx context.Context, query biz.SessionQuery) ([]*biz.Session, error) {
 	roomDir := "*"
 	if query.RoomID != nil {

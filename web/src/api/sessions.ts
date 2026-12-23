@@ -79,9 +79,16 @@ export const sessionsApi = {
     return request('/v1/sessions/merge', { id });
   },
 
-  fileUrl(id: string, name: string, download = false): string {
-    const params = new URLSearchParams({ id, name });
-    if (download) params.set('download', '1');
-    return `/v1/sessions/file?${params}`;
+  // id 为空时打开录像根目录。
+  reveal(id?: string, name?: string): Promise<unknown> {
+    return request('/v1/sessions/reveal', { id, name });
+  },
+
+  open(id: string, name: string): Promise<unknown> {
+    return request('/v1/sessions/open', { id, name });
+  },
+
+  fileUrl(id: string, name: string): string {
+    return `/v1/sessions/file?${new URLSearchParams({ id, name })}`;
   },
 };
