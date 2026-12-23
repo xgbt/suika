@@ -79,6 +79,10 @@ EOF
     pkg=$dir/deb
     install -Dm755 "$dir/suika" "$pkg/usr/bin/suika"
     install -Dm644 "$icon" "$pkg/usr/share/pixmaps/suika.png"
+    for f in build/icons/hicolor/*x*/apps/suika.png; do
+      size=$(basename "$(dirname "$(dirname "$f")")")
+      install -Dm644 "$f" "$pkg/usr/share/icons/hicolor/$size/apps/suika.png"
+    done
     mkdir -p "$pkg/DEBIAN" "$pkg/usr/share/applications"
     cat >"$pkg/usr/share/applications/suika.desktop" <<EOF
 [Desktop Entry]

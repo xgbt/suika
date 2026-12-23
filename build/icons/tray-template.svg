@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <mask id="seeds">
+      <rect width="64" height="64" fill="#fff"/>
+      <ellipse cx="23" cy="31" rx="2.6" ry="3.9" fill="#000"/>
+      <ellipse cx="32" cy="34" rx="2.6" ry="3.9" fill="#000"/>
+      <ellipse cx="41" cy="31" rx="2.6" ry="3.9" fill="#000"/>
+    </mask>
+  </defs>
+  <path d="M4.5 16.5h55a27 35.5 0 0 1-55 0z" fill="#000" stroke="#000" stroke-width="3" stroke-linejoin="round" mask="url(#seeds)"/>
+</svg>

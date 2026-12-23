@@ -43,6 +43,16 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	trayIcon, err := fs.ReadFile(assets, "tray.png")
+	if err != nil {
+		return err
+	}
+	// macOS 菜单栏使用单色模板图标以适配深浅色与高亮状态。
+	if runtime.GOOS == "darwin" {
+		if trayIcon, err = fs.ReadFile(assets, "tray-template.png"); err != nil {
+			return err
+		}
+	}
 
 	var (
 		app      *application.App
@@ -160,7 +170,12 @@ func run() error {
 	menu.Add("打开 Suika").OnClick(func(*application.Context) { show() })
 	menu.Add("退出").OnClick(func(*application.Context) { app.Quit() })
 	tray := app.SystemTray.New()
-	tray.SetIcon(icon)
+	if runtime.GOOS == "darwin" {
+		tray.SetTemplateIcon(trayIcon)
+	} else {
+		tray.SetIcon(trayIcon)
+	}
+	tray.SetTooltip("Suika")
 	tray.SetMenu(menu)
 
 	go func() {
