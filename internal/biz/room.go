@@ -90,10 +90,16 @@ type ListQuery struct {
 type RoomUsecase struct {
 	opts     *RepoOptions
 	registry *RoomRegistry
+	storage  *StorageGuard
 }
 
-func NewRoomUsecase(opts *RepoOptions, reg *RoomRegistry) *RoomUsecase {
-	return &RoomUsecase{opts: opts, registry: reg}
+func NewRoomUsecase(opts *RepoOptions, reg *RoomRegistry, storage *StorageGuard) *RoomUsecase {
+	return &RoomUsecase{opts: opts, registry: reg, storage: storage}
+}
+
+// StorageStatus 返回录制存储的最近一次全局容量快照。
+func (uc *RoomUsecase) StorageStatus() StorageSnapshot {
+	return uc.storage.Snapshot()
 }
 
 func (uc *RoomUsecase) GetRoom(ctx context.Context, roomID int64) (*RoomRuntime, error) {

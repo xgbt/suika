@@ -3,6 +3,7 @@ package recorder
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -20,6 +21,7 @@ import (
 //   - 第 2 段起，段首由录制重新注入的序列头（AVC/AAC sequence header）
 //     时间戳平移到合并边界，避免时间戳回跳；其余标签按原时间戳透传
 //     （分段不重置时间戳，跨段本就是连续的绝对毫秒）。
+//   - 写盘中断（磁盘写满、进程崩溃）留下的残缺尾标签直接丢弃。
 //
 // 铁律：输出先写临时文件，校验字节数无误后原子改名；只有改名成功后，
 // 调用方才允许删除源分段。任何失败都会清理临时文件并原样保留源文件。
@@ -91,7 +93,7 @@ func mergeFLV(ctx context.Context, lay sessionLayout, segs []segmentMeta) error 
 							return cerr
 						}
 						tag, terr := flv.ReadTag(f)
-						if terr == io.EOF {
+						if errors.Is(terr, io.EOF) || errors.Is(terr, io.ErrUnexpectedEOF) {
 							return nil
 						}
 						if terr != nil {

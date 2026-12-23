@@ -4,7 +4,7 @@ package biz
 // Start(info) / Stop / None，不接触 registry、存储或 goroutine。
 //
 // 策略是电平触发的：每次输入先更新世界状态，再按 shouldRecord
-// （record_enabled 打开且 latest 表示在播）对照 status 裁决。停止是异步
+// （record_enabled 与磁盘门控打开且 latest 表示在播）对照 status 裁决。停止是异步
 // 的，因此 finishing 阶段只更新状态不直接重启，是否恢复留到
 // OnSessionFinished 时重算。
 //
@@ -14,6 +14,8 @@ package biz
 type sessionPolicy struct {
 	// recordEnabled 是房间的录制门控（配置是否录制该房间）。
 	recordEnabled bool
+	// storageAllowed 是全局磁盘门控。空间不足或无法检查时，即使房间已启用且正在直播也不录制。
+	storageAllowed bool
 	// latest 是最近一次到达的房间信息。
 	latest *RoomInfo
 	// status 是会话状态：空闲、录制中、收尾中（已发送停止、尚未结束）。
@@ -58,20 +60,21 @@ func (k actionKind) String() string {
 	}
 }
 
-// newSessionPolicy 创建会话策略，recordEnabled 为房间的初始录制开关状态。
-func newSessionPolicy(recordEnabled bool) *sessionPolicy {
+// newSessionPolicy 创建会话策略，recordEnabled 与 storageAllowed 是初始门控状态。
+func newSessionPolicy(recordEnabled, storageAllowed bool) *sessionPolicy {
 	return &sessionPolicy{
-		recordEnabled: recordEnabled,
+		recordEnabled:  recordEnabled,
+		storageAllowed: storageAllowed,
 	}
 }
 
-// shouldRecord 是策略的唯一判据：录制门控开着，且最新信息显示在播。
+// shouldRecord 是策略的唯一判据：房间录制开关与全局磁盘门控都开着，且最新信息显示在播。
 func (p *sessionPolicy) shouldRecord() bool {
-	return p.recordEnabled && p.latest != nil && p.latest.Live
+	return p.recordEnabled && p.storageAllowed && p.latest != nil && p.latest.Live
 }
 
-// decide 按当前世界状态对照会话状态做差额裁决，是房间信息到达与录制
-// 开关翻转两个入口共享的唯一决策逻辑。收尾阶段不产生决策：停止是异步的，
+// decide 按当前世界状态对照会话状态做差额裁决，是房间信息到达与门控
+// 变化两个入口共享的唯一决策逻辑。收尾阶段不产生决策：停止是异步的，
 // 收尾期间到达的输入只更新世界状态，恢复与否留待会话结束时裁决。
 func (p *sessionPolicy) decide() sessionAction {
 	switch {
@@ -93,11 +96,11 @@ func (p *sessionPolicy) OnRoomInfo(info *RoomInfo) sessionAction {
 	return p.decide()
 }
 
-// OnRecordEnabled 处理房间录制开关状态的重评估信号（由监控的
-// roomChange 分支从注册表读取后投递）。值与当前状态一致时重算结果
-// 不变，从而吸收合并或重复的信号。
-func (p *sessionPolicy) OnRecordEnabled(recordEnabled bool) sessionAction {
+// OnGates 处理门控重评估信号。两个门控一起更新后只裁决一次，避免中间态
+// 动作；值未变化时重算结果不变，从而吸收合并或重复的信号。
+func (p *sessionPolicy) OnGates(recordEnabled, storageAllowed bool) sessionAction {
 	p.recordEnabled = recordEnabled
+	p.storageAllowed = storageAllowed
 	return p.decide()
 }
 

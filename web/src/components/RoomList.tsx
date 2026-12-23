@@ -13,14 +13,15 @@ import {
   App,
   Badge,
   Empty,
+  Alert,
 } from 'antd';
 import {
   PlusOutlined,
   ReloadOutlined,
   DeleteOutlined,
 } from '@ant-design/icons';
-import { roomsApi, LiveStatus, RecordStatus } from '../api/rooms';
-import type { Room } from '../api/rooms';
+import { roomsApi, LiveStatus, RecordStatus, StorageState } from '../api/rooms';
+import type { RecorderStorageStatus, Room } from '../api/rooms';
 import './RoomList.css';
 
 const { Text } = Typography;
@@ -36,6 +37,10 @@ function formatBytes(bytes: number): string {
 function formatSpeed(bytesPerSecond: number): string {
   if (!bytesPerSecond) return '—';
   return `${formatBytes(bytesPerSecond)}/s`;
+}
+
+function formatPercent(percent = 0): string {
+  return `${percent.toFixed(1)}%`;
 }
 
 const RECORD_STATUS_MAP: Record<RecordStatus, React.ReactNode> = {
@@ -109,6 +114,7 @@ export default function RoomList() {
   const { message, modal } = App.useApp();
 
   const [rooms, setRooms] = useState<Room[]>([]);
+  const [storageStatus, setStorageStatus] = useState<RecorderStorageStatus | null>(null);
   const [nextPageToken, setNextPageToken] = useState<string>('');
   const [pageTokenStack, setPageTokenStack] = useState<string[]>(['']);
   const [currentPage, setCurrentPage] = useState(0);
@@ -126,6 +132,7 @@ export default function RoomList() {
       const res = await roomsApi.list({ page_size: PAGE_SIZE, page_token: token || undefined });
       const nextRooms = res.rooms ?? [];
       setRooms(nextRooms);
+      setStorageStatus(res.storage_status ?? null);
       setSpeedHistoryByRoom((prev) => {
         const next: Record<number, number[]> = {};
         for (const room of nextRooms) {
@@ -230,6 +237,12 @@ export default function RoomList() {
     window.open(`https://live.bilibili.com/${roomID}`, '_blank', 'noopener,noreferrer');
   }
 
+  const storageBlocked = storageStatus !== null && storageStatus.state !== StorageState.STORAGE_STATE_READY;
+  const storageLowSpace = storageStatus?.state === StorageState.STORAGE_STATE_LOW_SPACE;
+  const storageUsage = storageStatus?.total_bytes
+    ? `可用 ${formatBytes(storageStatus.available_bytes ?? 0)} / ${formatBytes(storageStatus.total_bytes)}（${formatPercent(storageStatus.available_percent)}）`
+    : storageStatus?.message;
+
   return (
     <>
       <div className="room-toolbar">
@@ -242,6 +255,13 @@ export default function RoomList() {
           </Button>
         </Space>
         <Space>
+          {storageStatus?.total_bytes ? (
+            <Tooltip title={storageUsage}>
+              <Text type={storageBlocked ? 'danger' : 'secondary'}>
+                磁盘可用 {formatPercent(storageStatus.available_percent)}
+              </Text>
+            </Tooltip>
+          ) : null}
           <Button size="small" disabled={currentPage === 0} onClick={handlePrevPage}>
             上一页
           </Button>
@@ -252,6 +272,16 @@ export default function RoomList() {
         </Space>
       </div>
 
+      {storageBlocked ? (
+        <Alert
+          className="storage-alert"
+          type={storageLowSpace ? 'warning' : 'error'}
+          showIcon
+          title={storageLowSpace ? '磁盘可用空间不足 5%，录制已暂停' : '无法检查磁盘空间，录制已暂停'}
+          description={`${storageUsage}。新录制不会开始，正在进行的录制会安全停止；可用空间恢复到 5% 以上后自动恢复。`}
+        />
+      ) : null}
+
       {rooms.length === 0 ? (
         <Empty className="room-empty" description="当前页暂无房间" />
       ) : (
@@ -260,6 +290,7 @@ export default function RoomList() {
             const speedHistory = speedHistoryByRoom[room.room_id] ?? [0];
             const isLive = room.live_status === LiveStatus.LIVE_STATUS_LIVE;
             const isRecording = room.record_status === RecordStatus.RECORD_STATUS_RECORDING;
+            const storagePaused = storageBlocked && isLive && room.record_enabled && room.record_status === RecordStatus.RECORD_STATUS_IDLE;
             return (
               <div key={room.room_id} className={`room-card ${isLive ? 'room-card-live' : ''}`}>
                 <div className="room-card-head">
@@ -338,7 +369,9 @@ export default function RoomList() {
                 </div>
 
                 <div className="room-control">
-                  {isRecording && room.granted_qn ? (
+                  {storagePaused ? (
+                    <Tag color="warning">磁盘暂停</Tag>
+                  ) : isRecording && room.granted_qn ? (
                     <Tooltip title={`QN ${room.granted_qn}${room.granted_qn_desc ? ` · ${room.granted_qn_desc}` : ''}`}>
                       <span aria-label="查看当前录制清晰度">{RECORD_STATUS_MAP[room.record_status]}</span>
                     </Tooltip>

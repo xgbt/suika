@@ -92,11 +92,13 @@ flowchart TB
         RECU["RecorderUsecase<br/>recorder.go：Run + reconcile<br/>recorder_monitor.go：runMonitor / runMonitorConnection<br/>recorder_session.go：runSession / runRecordingLoop / probeLive<br/>只做决策，不做字节级 IO"]
         REG["RoomRegistry<br/>房间配置 + 运行时状态的唯一事实源"]
         POL["sessionPolicy（ADR-0001/0002）<br/>会话启停决策：Start / Stop / None"]
+        SG["StorageGuard<br/>record_root 文件系统 5% 全局门控"]
         IF1[/"RoomRepo 接口"/]
         IF2[/"RecorderRepo 接口<br/>（内嵌 SessionStatsRepo）"/]
         IF3[/"LiveClient 接口"/]
         IF4[/"CredentialRepo 接口"/]
         IF5[/"PassportClient 接口"/]
+        IF6[/"StorageRepo 接口"/]
     end
 
     subgraph DATA["internal/data —— PO 与全部 IO"]
@@ -105,6 +107,7 @@ flowchart TB
         LC["liveClient<br/>bili/ 子包：live · danmaku_* · client · wbi · buvid · http · risk<br/>（riskGuard 经 riskTransport 缝驱动 *Client）"]
         CR["credentialRepo<br/>credentials 表单例行 + cookie 热替换"]
         PC["passportClient<br/>QR 登录 · nav 核验（不走 riskGuard）"]
+        SR["storageRepo<br/>record_root 所在文件系统 statfs（Bavail）"]
     end
 
     DTO["api/room/v1 · api/account/v1<br/>proto DTO"]
@@ -118,19 +121,24 @@ flowchart TB
     RU --> REG
     RECU --> REG
     RECU --> POL
+    RECU --> SG
+    RU --> SG
     RU --> IF1 & IF2
     RECU --> IF2 & IF3
+    SG --> IF6
     AU --> IF4 & IF5
     IF1 -. 实现 .-> RR
     IF2 -. 实现（同一 recorderRepo，<br/>房间管理只消费其内嵌的 SessionStatsRepo 那一半） .-> RREPO
     IF3 -. 实现 .-> LC
     IF4 -. 实现 .-> CR
     IF5 -. 实现 .-> PC
+    IF6 -. 实现 .-> SR
     RR --> SQLITE[("SQLite / GORM")]
     CR --> SQLITE
     RREPO --> FS[("recordings/ 文件目录")]
     LC --> BILI[("B 站 API / CDN / 弹幕 WS")]
     PC --> BILI
+    SR --> FS
 ```
 
 分层纪律（违反箭头方向即分层错误）：
@@ -142,7 +150,7 @@ flowchart TB
 | data | PO、`toXxxPO/toXxxDO` | DO ↔ PO | DTO |
 | server | 传输装配 | — | 转换与业务逻辑 |
 
-倒置缝都在 `biz` 声明、`data` 实现，共**五条**：`LiveClient`（直播平台 IO）、`RecorderRepo`（磁盘 IO）、`RoomRepo`（房间持久化）、`CredentialRepo`（凭据持久化 + cookie 热替换）与 `PassportClient`（账号平台，刻意不走风控）。`RecorderRepo` **内嵌** `SessionStatsRepo`，不是并列的第六条缝：写入进度与磁盘 IO 由同一个实现的同一份内存状态提供，接线处不必再做运行时类型断言，房间管理只消费收窄后的那一半。`RoomRegistry` 是房间管理与录制共享的运行时状态中枢。
+倒置缝都在 `biz` 声明、`data` 实现，共**六条**：`LiveClient`（直播平台 IO）、`RecorderRepo`（磁盘 IO）、`RoomRepo`（房间持久化）、`CredentialRepo`（凭据持久化 + cookie 热替换）、`PassportClient`（账号平台，刻意不走风控）与 `StorageRepo`（录制文件系统容量 IO）。`RecorderRepo` **内嵌** `SessionStatsRepo`，不是并列的独立缝：写入进度与磁盘 IO 由同一个实现的同一份内存状态提供，接线处不必再做运行时类型断言，房间管理只消费收窄后的那一半。`RoomRegistry` 是房间管理与录制共享的运行时状态中枢；`StorageGuard` 是房间 API 与录制器共享的全局磁盘门控。
 
 ---
 
@@ -197,7 +205,7 @@ sequenceDiagram
 
 ### 3.2 开播检测与会话启动（异步事件驱动）
 
-Monitor（`runMonitorConnection`）的 select 分支只投递输入，启停裁决全部来自 `sessionPolicy`：`OnRoomInfo` / `OnRecordEnabled` / `OnSessionFinished` → Start(info) / Stop / None。
+Monitor（`runMonitorConnection`）的 select 分支只投递输入，启停裁决全部来自 `sessionPolicy`：`OnRoomInfo` / `OnGates` / `OnSessionFinished` → Start(info) / Stop / None。
 
 ```mermaid
 sequenceDiagram
@@ -230,7 +238,7 @@ sequenceDiagram
         P-->>M: Start / Stop / None
     and 重评估信号：record_enabled 翻转
         Note over M: 监督循环 reconcile 投递 roomChange
-        M->>P: OnRecordEnabled(record_enabled)
+        M->>P: OnGates(record_enabled, storage_allowed)
         P-->>M: 开启录制且在播 → Start；关闭录制且在录 → Stop；其余 None
     and 会话结束
         Sess--)M: currSession.done 关闭
@@ -345,8 +353,8 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     [*] --> idle : newSessionPolicy(record_enabled)
-    idle --> running : shouldRecord 为真（OnRoomInfo 在播 / OnRecordEnabled 开启）
-    running --> finishing : shouldRecord 转假（OnRoomInfo 停播 / OnRecordEnabled 关闭）
+    idle --> running : shouldRecord 为真（OnRoomInfo 在播 / OnGates 放行）
+    running --> finishing : shouldRecord 转假（OnRoomInfo 停播 / OnGates 阻止）
     finishing --> running : OnSessionFinished 且 shouldRecord 仍为真（恢复录制）
     finishing --> idle : OnSessionFinished 且 shouldRecord 为假
     running --> idle : OnSessionFinished（自然结束，不重启）

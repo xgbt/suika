@@ -43,6 +43,10 @@ func (uc *RecorderUsecase) launchSession(ctx context.Context, info *RoomInfo, ev
 // runSession 同步执行一次完整会话，包括准备、录制和收尾合并。
 func (uc *RecorderUsecase) runSession(ctx context.Context, info *RoomInfo, events <-chan *DanmakuEvent) {
 	roomID := roomIDFromCtx(ctx)
+	if !uc.storage.CanRecord() {
+		log.Info("skip recording session: storage guard blocked", "room", roomID)
+		return
+	}
 	room := uc.roomRegistry.Room(roomID)
 	session := &RecordingSession{
 		RoomID:        roomID,
@@ -127,6 +131,12 @@ func (uc *RecorderUsecase) runRecordingLoop(ctx context.Context, session *Record
 		result, recErr := uc.opts.RecorderRepo.PumpSession(ctx, session, stream, events)
 		if result != nil {
 			log.Info("pump ended", "room", roomID, "bytes", result.BytesWritten, "parts", result.Parts, "err", recErr)
+		}
+		// 本地存储错误是终止性错误：不探测房态、不重新拉流，直接结束会话。
+		if stderrors.Is(recErr, ErrStorageUnavailable) {
+			uc.roomRegistry.NoteError(roomID, recErr)
+			log.Error("local storage failed, ending session without reconnect", "room", roomID, "err", recErr)
+			return
 		}
 		if ctx.Err() != nil {
 			return

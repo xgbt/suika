@@ -21,11 +21,12 @@ func (sessionStatsStub) Stats(context.Context, int64) (*SessionStats, error) { r
 // fakeRepo 为决策树测试模拟 RecorderRepo 行为。
 type fakeRepo struct {
 	sessionStatsStub
-	prepareErr  error
-	recordQueue []recordOutcome // 每次调用弹出一个；最后一项固定复用
-	recordCalls int
-	finished    []*RecordingSession
-	finishErr   error
+	prepareErr   error
+	prepareCalls int
+	recordQueue  []recordOutcome // 每次调用弹出一个；最后一项固定复用
+	recordCalls  int
+	finished     []*RecordingSession
+	finishErr    error
 }
 
 type recordOutcome struct {
@@ -33,7 +34,10 @@ type recordOutcome struct {
 	err    error
 }
 
-func (r *fakeRepo) PrepareSession(_ context.Context, _ *RecordingSession) error { return r.prepareErr }
+func (r *fakeRepo) PrepareSession(_ context.Context, _ *RecordingSession) error {
+	r.prepareCalls++
+	return r.prepareErr
+}
 
 func (r *fakeRepo) PumpSession(_ context.Context, session *RecordingSession, stream *LiveStream, _ <-chan *DanmakuEvent) (*RecordingResult, error) {
 	if stream != nil && stream.Body != nil {
@@ -113,7 +117,7 @@ func newTestUsecaseWithRooms(t *testing.T, rooms map[int64]*Room, repo RecorderR
 	if err != nil {
 		t.Fatalf("NewRoomRegistry() error = %v", err)
 	}
-	uc := NewRecorderUsecase(&conf.Recorder{}, reg, &RepoOptions{RecorderRepo: repo}, lc)
+	uc := NewRecorderUsecase(&conf.Recorder{}, reg, &RepoOptions{RecorderRepo: repo}, newReadyStorageGuard(t), lc)
 	uc.rec.ReconnectDelay = time.Millisecond
 	uc.cdnBackoffBase = time.Millisecond
 	uc.monitorReconnectDelay = time.Millisecond
@@ -482,7 +486,7 @@ func TestNewRecorderUsecaseNilConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewRoomRegistry() error = %v", err)
 	}
-	uc := NewRecorderUsecase(nil, reg, &RepoOptions{RecorderRepo: &fakeRepo{}}, &fakeLiveClient{})
+	uc := NewRecorderUsecase(nil, reg, &RepoOptions{RecorderRepo: &fakeRepo{}}, newReadyStorageGuard(t), &fakeLiveClient{})
 	if !uc.rec.AutoReconnect || uc.rec.MaxReconnect != defaultMaxReconnect ||
 		uc.rec.ReconnectDelay != defaultReconnectDelay ||
 		uc.rec.CDNTransientBudget != defaultCDNTransientBudget ||
@@ -881,7 +885,7 @@ func TestRunReconcilesRoomAddAndRemove(t *testing.T) {
 		t.Fatalf("NewRoomRegistry() error = %v", err)
 	}
 	client := &connSignalingClient{}
-	uc := NewRecorderUsecase(&conf.Recorder{}, reg, &RepoOptions{RecorderRepo: &fakeRepo{}}, client)
+	uc := NewRecorderUsecase(&conf.Recorder{}, reg, &RepoOptions{RecorderRepo: &fakeRepo{}}, newReadyStorageGuard(t), client)
 	uc.monitorReconnectDelay = time.Millisecond
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -911,5 +915,103 @@ func TestRunReconcilesRoomAddAndRemove(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("Run did not return after cancel")
+	}
+}
+
+func TestRunRecordingLoopStorageErrorEndsWithoutReconnect(t *testing.T) {
+	storageErr := fmt.Errorf("%w: disk full", ErrStorageUnavailable)
+	repo := &fakeRepo{recordQueue: []recordOutcome{{result: &RecordingResult{BytesWritten: 128}, err: storageErr}}}
+	lc := &fakeLiveClient{statusQueue: []statusOutcome{{info: liveInfo(42, true)}}}
+	uc := newTestUsecase(t, repo, lc, nil)
+	session := &RecordingSession{RoomID: 42}
+
+	uc.runRecordingLoop(withRoomID(context.Background(), 42), session, make(chan *DanmakuEvent))
+
+	if repo.recordCalls != 1 {
+		t.Fatalf("recordCalls = %d, want 1 (no retry after storage error)", repo.recordCalls)
+	}
+	if lc.openCalls != 1 {
+		t.Fatalf("openCalls = %d, want 1 (no reopen after storage error)", lc.openCalls)
+	}
+	if lc.statusCalls != 0 {
+		t.Fatalf("statusCalls = %d, want 0 (no probe after storage error)", lc.statusCalls)
+	}
+	if got := uc.roomRegistry.runtime(42).LastError; got == "" {
+		t.Fatal("storage error was not recorded in room runtime")
+	}
+}
+
+func TestRunSessionRejectsStartWhenStorageBlocked(t *testing.T) {
+	repo := &fakeRepo{}
+	lc := &fakeLiveClient{}
+	uc := newTestUsecase(t, repo, lc, nil)
+	uc.storage.repo.(*fakeStorageRepo).set(1000, 50, nil)
+	uc.storage.Refresh(context.Background())
+
+	uc.runSession(withRoomID(context.Background(), 42), liveInfo(42, true), make(chan *DanmakuEvent))
+
+	if repo.prepareCalls != 0 {
+		t.Fatalf("prepareCalls = %d, want 0 while storage is blocked", repo.prepareCalls)
+	}
+}
+
+func TestRunStopsAndResumesRecordingOnStorageGuard(t *testing.T) {
+	repo := &pumpBlockRepo{}
+	conn := &fakeDanmakuConn{
+		events:           make(chan *DanmakuEvent),
+		roomStateUpdates: make(chan *RoomInfo),
+	}
+	storageRepo := &fakeStorageRepo{usage: StorageUsage{TotalBytes: 1000, AvailableBytes: 100}}
+	storage := NewStorageGuard(storageRepo)
+	storage.Refresh(context.Background())
+	roomRepo := &fakeRoomRepo{rooms: map[int64]*Room{42: {RoomID: 42, StreamerName: "tester", RecordEnabled: true}}}
+	reg, err := NewRoomRegistry(roomRepo)
+	if err != nil {
+		t.Fatalf("NewRoomRegistry() error = %v", err)
+	}
+	uc := NewRecorderUsecase(&conf.Recorder{}, reg, &RepoOptions{RecorderRepo: repo}, storage, &watchClient{conn: conn})
+	uc.monitorReconnectDelay = time.Millisecond
+	uc.diskCheckInterval = time.Hour
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	runDone := make(chan error, 1)
+	go func() { runDone <- uc.Run(ctx) }()
+
+	conn.roomStateUpdates <- liveInfo(42, true)
+	if !waitRecordStatus(reg, 42, RecordStatusRecording) {
+		t.Fatal("session did not start while storage was ready")
+	}
+
+	storageRepo.set(1000, 50, nil)
+	storage.Refresh(ctx)
+	if !waitRecordStatus(reg, 42, RecordStatusIdle) {
+		t.Fatal("storage guard block did not stop the active session")
+	}
+	if len(repo.finished) != 1 {
+		t.Fatalf("finished sessions = %+v, want one", repo.finished)
+	}
+
+	// 阻塞期间即使再次收到开播事件也不能开始录制。
+	conn.roomStateUpdates <- liveInfo(42, true)
+	time.Sleep(20 * time.Millisecond)
+	if got := reg.runtime(42).RecordStatus; got != RecordStatusIdle {
+		t.Fatalf("record status while blocked = %v, want idle", got)
+	}
+
+	storageRepo.set(1000, 51, nil)
+	storage.Refresh(ctx)
+	if !waitRecordStatus(reg, 42, RecordStatusRecording) {
+		t.Fatal("session did not resume after storage recovered above 5%")
+	}
+
+	cancel()
+	select {
+	case err := <-runDone:
+		if err != nil {
+			t.Fatalf("Run() = %v, want nil", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("Run did not stop after cancel")
 	}
 }

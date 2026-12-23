@@ -235,6 +235,15 @@ declared in `biz` and implemented in `data`:
   write-progress stats); the atomic write-temp-then-rename shared by
   `meta.json` and the merge outputs lives in `internal/utils/file.go`
   (`utils.WriteFileAtomic`).
+- `StorageRepo` / `StorageGuard` — the global disk-space seam and gate.
+  `StorageRepo` reads `record_root` filesystem capacity in data; the biz
+  `StorageGuard` samples it at startup and every 15 seconds, blocks all
+  recording when available space is at or below 5%, and wakes monitors on
+  state transitions. Local persistence failures are classified as
+  `ErrStorageUnavailable`, stop the session immediately instead of
+  reconnecting. Finishing still attempts the merge; a failed merge keeps the
+  source segments. See
+  `docs/design/disk-space-guard.md`.
 - `PassportClient` — the account platform seam; QR-login and nav traffic
   (passport.bilibili.com / api.bilibili.com) goes through it, explicitly
   outside `riskGuard` (no WBI signing, no retry). Implemented in
@@ -257,7 +266,7 @@ IO belongs to the seams.
 Session start/stop/resume decisions are NOT inline in the monitor: they
 live in one stateful module, `sessionPolicy` (biz/recorder_session_policy.go,
 ADR-0001). The monitor's (`watchRoom`) select arms only deliver inputs —
-room info arrived, `record_enabled` flipped, session finished — and execute the
+room info arrived, `record_enabled` flipped, storage allowed changed, session finished — and execute the
 returned decision (Start/Stop/None); phases (idle/running/finishing) and
 the resume-after-finish rule live inside the module. The decision matrix
 is `.scratch/session-policy/spec.md` and every matrix row has a test —

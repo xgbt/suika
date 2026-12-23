@@ -18,15 +18,15 @@ const (
 // monitorHandle 是 supervisor 管理单个房间 Monitor 的生命周期句柄。
 type monitorHandle struct {
 	lastRecordEnabled bool
-	roomChange        chan struct{}
+	recheck           chan struct{}
 	cancel            context.CancelFunc
 	done              chan struct{}
 }
 
-// notifyRoomChange 发送信号到 roomChange 通道, 通知 Monitor 重新读取房间状态并评估 Session 策略
-func (h *monitorHandle) notifyRoomChange() {
+// notifyRecheck 通知 Monitor 重新读取房间与磁盘门控并评估 Session 策略。
+func (h *monitorHandle) notifyRecheck() {
 	select {
-	case h.roomChange <- struct{}{}:
+	case h.recheck <- struct{}{}:
 	default:
 	}
 }
@@ -38,26 +38,26 @@ func (uc *RecorderUsecase) launchMonitor(ctx context.Context, roomID int64) *mon
 
 	mctx, cancel := context.WithCancel(ctx)
 	h := &monitorHandle{
-		roomChange: make(chan struct{}, 1), // 缓冲 1，避免重复请求阻塞
-		cancel:     cancel,
-		done:       make(chan struct{}),
+		recheck: make(chan struct{}, 1), // 缓冲 1，避免重复请求阻塞
+		cancel:  cancel,
+		done:    make(chan struct{}),
 	}
 
 	go func() {
 		defer close(h.done)
-		uc.runMonitor(mctx, h.roomChange)
+		uc.runMonitor(mctx, h.recheck)
 	}()
 
 	return h
 }
 
 // runMonitor 维持房间的弹幕连接，断开后重拨，直到 ctx 被取消。
-func (uc *RecorderUsecase) runMonitor(ctx context.Context, roomChange <-chan struct{}) {
+func (uc *RecorderUsecase) runMonitor(ctx context.Context, recheck <-chan struct{}) {
 	roomID := roomIDFromCtx(ctx)
 
 	for {
 		// 单次连接结束后重新拨号，直到 ctx 被取消。
-		if err := uc.runMonitorConnection(ctx, roomChange); err != nil && ctx.Err() == nil {
+		if err := uc.runMonitorConnection(ctx, recheck); err != nil && ctx.Err() == nil {
 			log.Error("room monitor failed", "room", roomID, "err", err)
 			uc.roomRegistry.NoteError(roomID, err)
 		}
@@ -68,7 +68,7 @@ func (uc *RecorderUsecase) runMonitor(ctx context.Context, roomChange <-chan str
 }
 
 // runMonitorConnection 运行实际的房间监控连接，直到连接断开或 ctx 被取消。连接断开后返回错误，调用方可决定是否重拨
-func (uc *RecorderUsecase) runMonitorConnection(ctx context.Context, roomChange <-chan struct{}) error {
+func (uc *RecorderUsecase) runMonitorConnection(ctx context.Context, recheck <-chan struct{}) error {
 	roomID := roomIDFromCtx(ctx)
 
 	// 1.1 开启弹幕连接：开播检测主通道，录制期间同时提供弹幕事件。
@@ -84,7 +84,7 @@ func (uc *RecorderUsecase) runMonitorConnection(ctx context.Context, roomChange 
 	defer poll.Stop()
 
 	// 2. 录制会话状态机：根据房间信息和录制开关，决定是否启动/停止录制会话。
-	policy := newSessionPolicy(uc.roomRegistry.Room(roomID).RecordEnabled)
+	policy := newSessionPolicy(uc.roomRegistry.Room(roomID).RecordEnabled, uc.storage.CanRecord())
 	var currSession *sessionHandle
 	applyDecision := func(session *sessionHandle, action sessionAction) *sessionHandle {
 		switch action.kind {
@@ -159,10 +159,10 @@ func (uc *RecorderUsecase) runMonitorConnection(ctx context.Context, roomChange 
 		case <-poll.C:
 			probeRoomInfo("fallback poll failed")
 			poll.Reset(uc.nextPollDelay())
-		// 管理后台变更了房间记录：重读最新录制开关投递给策略
-		case <-roomChange:
+		// 管理后台变更房间记录，或全局磁盘门控变化：重读两个门控后只裁决一次。
+		case <-recheck:
 			room := uc.roomRegistry.Room(roomID)
-			currSession = applyDecision(currSession, policy.OnRecordEnabled(room.RecordEnabled))
+			currSession = applyDecision(currSession, policy.OnGates(room.RecordEnabled, uc.storage.CanRecord()))
 		}
 	}
 }

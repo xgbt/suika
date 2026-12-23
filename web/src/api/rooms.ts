@@ -21,6 +21,25 @@ export const RecordStatus = {
 
 export type RecordStatus = (typeof RecordStatus)[keyof typeof RecordStatus];
 
+export const StorageState = {
+  STORAGE_STATE_UNSPECIFIED: 0,
+  STORAGE_STATE_READY: 1,
+  STORAGE_STATE_LOW_SPACE: 2,
+  STORAGE_STATE_UNAVAILABLE: 3,
+} as const;
+
+export type StorageState = (typeof StorageState)[keyof typeof StorageState];
+
+// 零值字段不会出现在响应里。
+export interface RecorderStorageStatus {
+  state: StorageState;
+  total_bytes?: number;
+  available_bytes?: number;
+  available_percent?: number;
+  message?: string;
+  checked_at?: string;
+}
+
 export interface Room {
   room_id: number;
   streamer_name: string;
@@ -51,6 +70,7 @@ export interface ListRoomsParams {
 export interface ListRoomsResponse {
   rooms: Room[];
   next_page_token: string;
+  storage_status?: RecorderStorageStatus;
 }
 
 export const roomsApi = {

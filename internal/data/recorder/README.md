@@ -4,6 +4,8 @@
 
 决策不在这里：何时开播、何时开录、断流后是否重连，全部由 `biz.RecorderUsecase` 决定；本包只把已经决定要录的字节写对。
 
+`PumpSession` 出口把本地系统调用错误（含分段 `Flush` / `Close` 与 `meta.json` 写入失败）统一包装为 `biz.ErrStorageUnavailable`；biz 据此终止会话而不按断流重连。`StorageRepo` 也在本包实现，只读取 `record_root` 所在文件系统的总容量与可用容量，5% 阈值判定属于 biz。
+
 ## 架构
 
 ```mermaid
@@ -55,6 +57,7 @@ flowchart TB
 | `pump_monitor.go` | `speedTracker`（单次连接的下载速度采样）与 `healthMonitor`（连续无新数据落盘的巡检） |
 | `stats.go` | `statsStore` / `sessionStats`：按房间的写入进度（当前文件、已写字节、下载速度），即 `SessionStatsRepo` 的实现 |
 | `merge.go` | `MergeSessionFiles`：分段 FLV 合并（第 2 段起跳文件头、所有 onMetaData 一律跳过、段首重新注入的序列头时间戳平移到合并边界）与分段弹幕按 part 顺序拼接 |
+| `storage.go` | `StorageRepo`：定位 `record_root` 最近的已存在祖先并用 `statfs` 的 `Bavail` 读取非特权用户实际可用空间 |
 
 ## 三种生命周期
 

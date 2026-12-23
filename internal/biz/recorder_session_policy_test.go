@@ -19,7 +19,7 @@ func onRoomInfo(info *RoomInfo) func(*sessionPolicy) sessionAction {
 }
 
 func onRecordEnabled(recordEnabled bool) func(*sessionPolicy) sessionAction {
-	return func(p *sessionPolicy) sessionAction { return p.OnRecordEnabled(recordEnabled) }
+	return func(p *sessionPolicy) sessionAction { return p.OnGates(recordEnabled, p.storageAllowed) }
 }
 
 func onSessionFinished() func(*sessionPolicy) sessionAction {
@@ -32,7 +32,7 @@ func wantNone() sessionAction                { return sessionAction{} }
 
 func runPolicySteps(t *testing.T, initialRecordEnabled bool, steps []policyStep) {
 	t.Helper()
-	p := newSessionPolicy(initialRecordEnabled)
+	p := newSessionPolicy(initialRecordEnabled, true)
 	for i, step := range steps {
 		if got := step.send(p); got != step.want {
 			t.Fatalf("step %d: decision kind=%s info=%+v, want kind=%s info=%+v", i, got.kind, got.info, step.want.kind, step.want.info)
@@ -330,4 +330,58 @@ func TestSessionPolicyPreservedQuirks(t *testing.T) {
 			runPolicySteps(t, true, tc.steps)
 		})
 	}
+}
+
+// TestSessionPolicyStorageGate 覆盖全局磁盘门控：阻塞可停止运行中的会话，
+// 阻塞期间不能启动，恢复后仍由同一套电平触发策略决定是否续录。
+func TestSessionPolicyStorageGate(t *testing.T) {
+	live := &RoomInfo{RoomID: 42, Live: true}
+
+	t.Run("blocked stops running and recovery starts a new session", func(t *testing.T) {
+		p := newSessionPolicy(true, true)
+		if got := p.OnRoomInfo(live); got != wantStart(live) {
+			t.Fatalf("start = %+v, want start", got)
+		}
+		if got := p.OnGates(true, false); got != wantStop() {
+			t.Fatalf("blocked running = %+v, want stop", got)
+		}
+		if got := p.OnSessionFinished(); got != wantNone() {
+			t.Fatalf("blocked finish = %+v, want none", got)
+		}
+		if got := p.OnGates(true, true); got != wantStart(live) {
+			t.Fatalf("recovered = %+v, want start", got)
+		}
+	})
+
+	t.Run("blocked idle never starts", func(t *testing.T) {
+		p := newSessionPolicy(true, false)
+		if got := p.OnRoomInfo(live); got != wantNone() {
+			t.Fatalf("live while blocked = %+v, want none", got)
+		}
+		if got := p.OnGates(false, false); got != wantNone() {
+			t.Fatalf("disable while blocked = %+v, want none", got)
+		}
+		if got := p.OnGates(true, false); got != wantNone() {
+			t.Fatalf("enable while blocked = %+v, want none", got)
+		}
+		if got := p.OnGates(true, true); got != wantStart(live) {
+			t.Fatalf("recovered while live = %+v, want start", got)
+		}
+	})
+
+	t.Run("recovery during finishing waits for finish", func(t *testing.T) {
+		p := newSessionPolicy(true, true)
+		if got := p.OnRoomInfo(live); got != wantStart(live) {
+			t.Fatalf("start = %+v, want start", got)
+		}
+		if got := p.OnGates(true, false); got != wantStop() {
+			t.Fatalf("blocked = %+v, want stop", got)
+		}
+		if got := p.OnGates(true, true); got != wantNone() {
+			t.Fatalf("recovered while finishing = %+v, want none", got)
+		}
+		if got := p.OnSessionFinished(); got != wantStart(live) {
+			t.Fatalf("finish after recovery = %+v, want start", got)
+		}
+	})
 }

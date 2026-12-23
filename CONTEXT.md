@@ -30,6 +30,10 @@ _Avoid_: heartbeat, health check
 The rules deciding when a room's session starts, stops, and resumes. Level-triggered: every input (room info arrival, `record_enabled` flip, session finish) re-evaluates one criterion — the record gate is open and the latest info says live — against the session status (idle / running / finishing). A stopped session resumes when its finish completes if the world then says record; a naturally ended session waits for fresh world state.
 _Avoid_: scheduler, controller
 
+**Storage guard** (磁盘保护):
+The process-wide disk-space gate for `record_root`. It samples the target filesystem every 15 seconds, blocks new sessions and stops running sessions when available space is at or below 5%, and allows recording again only after space rises above 5%. It does not delete recordings or override room-level preferences.
+_Avoid_: retention, cleanup, quota
+
 **Reconcile** (调和):
 The supervisor loop's act of bringing the set of monitors in line with the room registry — adding, removing, and signaling monitors. The word is reserved for this level.
 _Avoid_: using "reconcile" for session-level start/stop decisions — that is the session policy

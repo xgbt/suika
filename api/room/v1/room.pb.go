@@ -144,6 +144,63 @@ func (RecordStatus) EnumDescriptor() ([]byte, []int) {
 	return file_room_v1_room_proto_rawDescGZIP(), []int{1}
 }
 
+// StorageState 表示录制目录所在文件系统的全局空间状态。
+type StorageState int32
+
+const (
+	// 未指定。
+	StorageState_STORAGE_STATE_UNSPECIFIED StorageState = 0
+	// 可用空间高于 5%，允许录制。
+	StorageState_STORAGE_STATE_READY StorageState = 1
+	// 可用空间不足或等于 5%，录制已阻塞。
+	StorageState_STORAGE_STATE_LOW_SPACE StorageState = 2
+	// 尚未检查或检查失败，按阻塞处理。
+	StorageState_STORAGE_STATE_UNAVAILABLE StorageState = 3
+)
+
+// Enum value maps for StorageState.
+var (
+	StorageState_name = map[int32]string{
+		0: "STORAGE_STATE_UNSPECIFIED",
+		1: "STORAGE_STATE_READY",
+		2: "STORAGE_STATE_LOW_SPACE",
+		3: "STORAGE_STATE_UNAVAILABLE",
+	}
+	StorageState_value = map[string]int32{
+		"STORAGE_STATE_UNSPECIFIED": 0,
+		"STORAGE_STATE_READY":       1,
+		"STORAGE_STATE_LOW_SPACE":   2,
+		"STORAGE_STATE_UNAVAILABLE": 3,
+	}
+)
+
+func (x StorageState) Enum() *StorageState {
+	p := new(StorageState)
+	*p = x
+	return p
+}
+
+func (x StorageState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (StorageState) Descriptor() protoreflect.EnumDescriptor {
+	return file_room_v1_room_proto_enumTypes[2].Descriptor()
+}
+
+func (StorageState) Type() protoreflect.EnumType {
+	return &file_room_v1_room_proto_enumTypes[2]
+}
+
+func (x StorageState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use StorageState.Descriptor instead.
+func (StorageState) EnumDescriptor() ([]byte, []int) {
+	return file_room_v1_room_proto_rawDescGZIP(), []int{2}
+}
+
 type Room struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	RoomId           int64                  `protobuf:"varint,1,opt,name=room_id,json=roomId,proto3" json:"room_id,omitempty"`
@@ -560,17 +617,104 @@ func (x *ListRoomsRequest) GetRoomTitle() string {
 	return ""
 }
 
+// RecorderStorageStatus 是录制目录所在文件系统的全局状态快照。
+type RecorderStorageStatus struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	State            StorageState           `protobuf:"varint,1,opt,name=state,proto3,enum=room.v1.StorageState" json:"state,omitempty"`
+	TotalBytes       int64                  `protobuf:"varint,2,opt,name=total_bytes,json=totalBytes,proto3" json:"total_bytes,omitempty"`
+	AvailableBytes   int64                  `protobuf:"varint,3,opt,name=available_bytes,json=availableBytes,proto3" json:"available_bytes,omitempty"`
+	AvailablePercent float64                `protobuf:"fixed64,4,opt,name=available_percent,json=availablePercent,proto3" json:"available_percent,omitempty"`
+	Message          string                 `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
+	CheckedAt        *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=checked_at,json=checkedAt,proto3" json:"checked_at,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *RecorderStorageStatus) Reset() {
+	*x = RecorderStorageStatus{}
+	mi := &file_room_v1_room_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecorderStorageStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecorderStorageStatus) ProtoMessage() {}
+
+func (x *RecorderStorageStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_room_v1_room_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecorderStorageStatus.ProtoReflect.Descriptor instead.
+func (*RecorderStorageStatus) Descriptor() ([]byte, []int) {
+	return file_room_v1_room_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *RecorderStorageStatus) GetState() StorageState {
+	if x != nil {
+		return x.State
+	}
+	return StorageState_STORAGE_STATE_UNSPECIFIED
+}
+
+func (x *RecorderStorageStatus) GetTotalBytes() int64 {
+	if x != nil {
+		return x.TotalBytes
+	}
+	return 0
+}
+
+func (x *RecorderStorageStatus) GetAvailableBytes() int64 {
+	if x != nil {
+		return x.AvailableBytes
+	}
+	return 0
+}
+
+func (x *RecorderStorageStatus) GetAvailablePercent() float64 {
+	if x != nil {
+		return x.AvailablePercent
+	}
+	return 0
+}
+
+func (x *RecorderStorageStatus) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *RecorderStorageStatus) GetCheckedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CheckedAt
+	}
+	return nil
+}
+
 type ListRoomsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Rooms         []*Room                `protobuf:"bytes,1,rep,name=rooms,proto3" json:"rooms,omitempty"`
 	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	// 全局磁盘保护状态；与房间列表一同刷新。
+	StorageStatus *RecorderStorageStatus `protobuf:"bytes,3,opt,name=storage_status,json=storageStatus,proto3" json:"storage_status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListRoomsResponse) Reset() {
 	*x = ListRoomsResponse{}
-	mi := &file_room_v1_room_proto_msgTypes[6]
+	mi := &file_room_v1_room_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -582,7 +726,7 @@ func (x *ListRoomsResponse) String() string {
 func (*ListRoomsResponse) ProtoMessage() {}
 
 func (x *ListRoomsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_room_v1_room_proto_msgTypes[6]
+	mi := &file_room_v1_room_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -595,7 +739,7 @@ func (x *ListRoomsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRoomsResponse.ProtoReflect.Descriptor instead.
 func (*ListRoomsResponse) Descriptor() ([]byte, []int) {
-	return file_room_v1_room_proto_rawDescGZIP(), []int{6}
+	return file_room_v1_room_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListRoomsResponse) GetRooms() []*Room {
@@ -612,6 +756,13 @@ func (x *ListRoomsResponse) GetNextPageToken() string {
 	return ""
 }
 
+func (x *ListRoomsResponse) GetStorageStatus() *RecorderStorageStatus {
+	if x != nil {
+		return x.StorageStatus
+	}
+	return nil
+}
+
 type UpdateRoomRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Room          *Room                  `protobuf:"bytes,1,opt,name=room,proto3" json:"room,omitempty"`
@@ -622,7 +773,7 @@ type UpdateRoomRequest struct {
 
 func (x *UpdateRoomRequest) Reset() {
 	*x = UpdateRoomRequest{}
-	mi := &file_room_v1_room_proto_msgTypes[7]
+	mi := &file_room_v1_room_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -634,7 +785,7 @@ func (x *UpdateRoomRequest) String() string {
 func (*UpdateRoomRequest) ProtoMessage() {}
 
 func (x *UpdateRoomRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_room_v1_room_proto_msgTypes[7]
+	mi := &file_room_v1_room_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -647,7 +798,7 @@ func (x *UpdateRoomRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRoomRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRoomRequest) Descriptor() ([]byte, []int) {
-	return file_room_v1_room_proto_rawDescGZIP(), []int{7}
+	return file_room_v1_room_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *UpdateRoomRequest) GetRoom() *Room {
@@ -673,7 +824,7 @@ type UpdateRoomResponse struct {
 
 func (x *UpdateRoomResponse) Reset() {
 	*x = UpdateRoomResponse{}
-	mi := &file_room_v1_room_proto_msgTypes[8]
+	mi := &file_room_v1_room_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -685,7 +836,7 @@ func (x *UpdateRoomResponse) String() string {
 func (*UpdateRoomResponse) ProtoMessage() {}
 
 func (x *UpdateRoomResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_room_v1_room_proto_msgTypes[8]
+	mi := &file_room_v1_room_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -698,7 +849,7 @@ func (x *UpdateRoomResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRoomResponse.ProtoReflect.Descriptor instead.
 func (*UpdateRoomResponse) Descriptor() ([]byte, []int) {
-	return file_room_v1_room_proto_rawDescGZIP(), []int{8}
+	return file_room_v1_room_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UpdateRoomResponse) GetRoom() *Room {
@@ -717,7 +868,7 @@ type DeleteRoomRequest struct {
 
 func (x *DeleteRoomRequest) Reset() {
 	*x = DeleteRoomRequest{}
-	mi := &file_room_v1_room_proto_msgTypes[9]
+	mi := &file_room_v1_room_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -729,7 +880,7 @@ func (x *DeleteRoomRequest) String() string {
 func (*DeleteRoomRequest) ProtoMessage() {}
 
 func (x *DeleteRoomRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_room_v1_room_proto_msgTypes[9]
+	mi := &file_room_v1_room_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -742,7 +893,7 @@ func (x *DeleteRoomRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRoomRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRoomRequest) Descriptor() ([]byte, []int) {
-	return file_room_v1_room_proto_rawDescGZIP(), []int{9}
+	return file_room_v1_room_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DeleteRoomRequest) GetRoomId() int64 {
@@ -761,7 +912,7 @@ type DeleteRoomResponse struct {
 
 func (x *DeleteRoomResponse) Reset() {
 	*x = DeleteRoomResponse{}
-	mi := &file_room_v1_room_proto_msgTypes[10]
+	mi := &file_room_v1_room_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -773,7 +924,7 @@ func (x *DeleteRoomResponse) String() string {
 func (*DeleteRoomResponse) ProtoMessage() {}
 
 func (x *DeleteRoomResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_room_v1_room_proto_msgTypes[10]
+	mi := &file_room_v1_room_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -786,7 +937,7 @@ func (x *DeleteRoomResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRoomResponse.ProtoReflect.Descriptor instead.
 func (*DeleteRoomResponse) Descriptor() ([]byte, []int) {
-	return file_room_v1_room_proto_rawDescGZIP(), []int{10}
+	return file_room_v1_room_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DeleteRoomResponse) GetEmpty() *emptypb.Empty {
@@ -845,10 +996,20 @@ const file_room_v1_room_proto_rawDesc = "" +
 	"\b_room_idB\x11\n" +
 	"\x0f_record_enabledB\x10\n" +
 	"\x0e_streamer_nameB\r\n" +
-	"\v_room_title\"`\n" +
+	"\v_room_title\"\xae\x02\n" +
+	"\x15RecorderStorageStatus\x120\n" +
+	"\x05state\x18\x01 \x01(\x0e2\x15.room.v1.StorageStateB\x03\xe0A\x03R\x05state\x12$\n" +
+	"\vtotal_bytes\x18\x02 \x01(\x03B\x03\xe0A\x03R\n" +
+	"totalBytes\x12,\n" +
+	"\x0favailable_bytes\x18\x03 \x01(\x03B\x03\xe0A\x03R\x0eavailableBytes\x120\n" +
+	"\x11available_percent\x18\x04 \x01(\x01B\x03\xe0A\x03R\x10availablePercent\x12\x1d\n" +
+	"\amessage\x18\x05 \x01(\tB\x03\xe0A\x03R\amessage\x12>\n" +
+	"\n" +
+	"checked_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tcheckedAt\"\xac\x01\n" +
 	"\x11ListRoomsResponse\x12#\n" +
 	"\x05rooms\x18\x01 \x03(\v2\r.room.v1.RoomR\x05rooms\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"}\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12J\n" +
+	"\x0estorage_status\x18\x03 \x01(\v2\x1e.room.v1.RecorderStorageStatusB\x03\xe0A\x03R\rstorageStatus\"}\n" +
 	"\x11UpdateRoomRequest\x12&\n" +
 	"\x04room\x18\x01 \x01(\v2\r.room.v1.RoomB\x03\xe0A\x02R\x04room\x12@\n" +
 	"\vupdate_mask\x18\x02 \x01(\v2\x1a.google.protobuf.FieldMaskB\x03\xe0A\x02R\n" +
@@ -870,7 +1031,12 @@ const file_room_v1_room_proto_rawDesc = "" +
 	"\x17RECORD_STATUS_RECORDING\x10\x02\x12\x1a\n" +
 	"\x16RECORD_STATUS_REMUXING\x10\x03\x12\x17\n" +
 	"\x13RECORD_STATUS_ERROR\x10\x04\x12\x19\n" +
-	"\x15RECORD_STATUS_MERGING\x10\x052\xf0\x03\n" +
+	"\x15RECORD_STATUS_MERGING\x10\x05*\x82\x01\n" +
+	"\fStorageState\x12\x1d\n" +
+	"\x19STORAGE_STATE_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13STORAGE_STATE_READY\x10\x01\x12\x1b\n" +
+	"\x17STORAGE_STATE_LOW_SPACE\x10\x02\x12\x1d\n" +
+	"\x19STORAGE_STATE_UNAVAILABLE\x10\x032\xf0\x03\n" +
 	"\vRoomService\x12b\n" +
 	"\n" +
 	"CreateRoom\x12\x1a.room.v1.CreateRoomRequest\x1a\x1b.room.v1.CreateRoomResponse\"\x1b\x82\xd3\xe4\x93\x02\x15:\x01*\"\x10/v1/rooms/create\x12]\n" +
@@ -894,55 +1060,60 @@ func file_room_v1_room_proto_rawDescGZIP() []byte {
 	return file_room_v1_room_proto_rawDescData
 }
 
-var file_room_v1_room_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_room_v1_room_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_room_v1_room_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_room_v1_room_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_room_v1_room_proto_goTypes = []any{
 	(LiveStatus)(0),               // 0: room.v1.LiveStatus
 	(RecordStatus)(0),             // 1: room.v1.RecordStatus
-	(*Room)(nil),                  // 2: room.v1.Room
-	(*CreateRoomRequest)(nil),     // 3: room.v1.CreateRoomRequest
-	(*CreateRoomResponse)(nil),    // 4: room.v1.CreateRoomResponse
-	(*GetRoomRequest)(nil),        // 5: room.v1.GetRoomRequest
-	(*GetRoomResponse)(nil),       // 6: room.v1.GetRoomResponse
-	(*ListRoomsRequest)(nil),      // 7: room.v1.ListRoomsRequest
-	(*ListRoomsResponse)(nil),     // 8: room.v1.ListRoomsResponse
-	(*UpdateRoomRequest)(nil),     // 9: room.v1.UpdateRoomRequest
-	(*UpdateRoomResponse)(nil),    // 10: room.v1.UpdateRoomResponse
-	(*DeleteRoomRequest)(nil),     // 11: room.v1.DeleteRoomRequest
-	(*DeleteRoomResponse)(nil),    // 12: room.v1.DeleteRoomResponse
-	(*timestamppb.Timestamp)(nil), // 13: google.protobuf.Timestamp
-	(*fieldmaskpb.FieldMask)(nil), // 14: google.protobuf.FieldMask
-	(*emptypb.Empty)(nil),         // 15: google.protobuf.Empty
+	(StorageState)(0),             // 2: room.v1.StorageState
+	(*Room)(nil),                  // 3: room.v1.Room
+	(*CreateRoomRequest)(nil),     // 4: room.v1.CreateRoomRequest
+	(*CreateRoomResponse)(nil),    // 5: room.v1.CreateRoomResponse
+	(*GetRoomRequest)(nil),        // 6: room.v1.GetRoomRequest
+	(*GetRoomResponse)(nil),       // 7: room.v1.GetRoomResponse
+	(*ListRoomsRequest)(nil),      // 8: room.v1.ListRoomsRequest
+	(*RecorderStorageStatus)(nil), // 9: room.v1.RecorderStorageStatus
+	(*ListRoomsResponse)(nil),     // 10: room.v1.ListRoomsResponse
+	(*UpdateRoomRequest)(nil),     // 11: room.v1.UpdateRoomRequest
+	(*UpdateRoomResponse)(nil),    // 12: room.v1.UpdateRoomResponse
+	(*DeleteRoomRequest)(nil),     // 13: room.v1.DeleteRoomRequest
+	(*DeleteRoomResponse)(nil),    // 14: room.v1.DeleteRoomResponse
+	(*timestamppb.Timestamp)(nil), // 15: google.protobuf.Timestamp
+	(*fieldmaskpb.FieldMask)(nil), // 16: google.protobuf.FieldMask
+	(*emptypb.Empty)(nil),         // 17: google.protobuf.Empty
 }
 var file_room_v1_room_proto_depIdxs = []int32{
 	0,  // 0: room.v1.Room.live_status:type_name -> room.v1.LiveStatus
 	1,  // 1: room.v1.Room.record_status:type_name -> room.v1.RecordStatus
-	13, // 2: room.v1.Room.session_started_at:type_name -> google.protobuf.Timestamp
-	13, // 3: room.v1.Room.create_time:type_name -> google.protobuf.Timestamp
-	13, // 4: room.v1.Room.update_time:type_name -> google.protobuf.Timestamp
-	2,  // 5: room.v1.CreateRoomRequest.room:type_name -> room.v1.Room
-	2,  // 6: room.v1.CreateRoomResponse.room:type_name -> room.v1.Room
-	2,  // 7: room.v1.GetRoomResponse.room:type_name -> room.v1.Room
-	2,  // 8: room.v1.ListRoomsResponse.rooms:type_name -> room.v1.Room
-	2,  // 9: room.v1.UpdateRoomRequest.room:type_name -> room.v1.Room
-	14, // 10: room.v1.UpdateRoomRequest.update_mask:type_name -> google.protobuf.FieldMask
-	2,  // 11: room.v1.UpdateRoomResponse.room:type_name -> room.v1.Room
-	15, // 12: room.v1.DeleteRoomResponse.empty:type_name -> google.protobuf.Empty
-	3,  // 13: room.v1.RoomService.CreateRoom:input_type -> room.v1.CreateRoomRequest
-	7,  // 14: room.v1.RoomService.ListRooms:input_type -> room.v1.ListRoomsRequest
-	5,  // 15: room.v1.RoomService.GetRoom:input_type -> room.v1.GetRoomRequest
-	9,  // 16: room.v1.RoomService.UpdateRoom:input_type -> room.v1.UpdateRoomRequest
-	11, // 17: room.v1.RoomService.DeleteRoom:input_type -> room.v1.DeleteRoomRequest
-	4,  // 18: room.v1.RoomService.CreateRoom:output_type -> room.v1.CreateRoomResponse
-	8,  // 19: room.v1.RoomService.ListRooms:output_type -> room.v1.ListRoomsResponse
-	6,  // 20: room.v1.RoomService.GetRoom:output_type -> room.v1.GetRoomResponse
-	10, // 21: room.v1.RoomService.UpdateRoom:output_type -> room.v1.UpdateRoomResponse
-	12, // 22: room.v1.RoomService.DeleteRoom:output_type -> room.v1.DeleteRoomResponse
-	18, // [18:23] is the sub-list for method output_type
-	13, // [13:18] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	15, // 2: room.v1.Room.session_started_at:type_name -> google.protobuf.Timestamp
+	15, // 3: room.v1.Room.create_time:type_name -> google.protobuf.Timestamp
+	15, // 4: room.v1.Room.update_time:type_name -> google.protobuf.Timestamp
+	3,  // 5: room.v1.CreateRoomRequest.room:type_name -> room.v1.Room
+	3,  // 6: room.v1.CreateRoomResponse.room:type_name -> room.v1.Room
+	3,  // 7: room.v1.GetRoomResponse.room:type_name -> room.v1.Room
+	2,  // 8: room.v1.RecorderStorageStatus.state:type_name -> room.v1.StorageState
+	15, // 9: room.v1.RecorderStorageStatus.checked_at:type_name -> google.protobuf.Timestamp
+	3,  // 10: room.v1.ListRoomsResponse.rooms:type_name -> room.v1.Room
+	9,  // 11: room.v1.ListRoomsResponse.storage_status:type_name -> room.v1.RecorderStorageStatus
+	3,  // 12: room.v1.UpdateRoomRequest.room:type_name -> room.v1.Room
+	16, // 13: room.v1.UpdateRoomRequest.update_mask:type_name -> google.protobuf.FieldMask
+	3,  // 14: room.v1.UpdateRoomResponse.room:type_name -> room.v1.Room
+	17, // 15: room.v1.DeleteRoomResponse.empty:type_name -> google.protobuf.Empty
+	4,  // 16: room.v1.RoomService.CreateRoom:input_type -> room.v1.CreateRoomRequest
+	8,  // 17: room.v1.RoomService.ListRooms:input_type -> room.v1.ListRoomsRequest
+	6,  // 18: room.v1.RoomService.GetRoom:input_type -> room.v1.GetRoomRequest
+	11, // 19: room.v1.RoomService.UpdateRoom:input_type -> room.v1.UpdateRoomRequest
+	13, // 20: room.v1.RoomService.DeleteRoom:input_type -> room.v1.DeleteRoomRequest
+	5,  // 21: room.v1.RoomService.CreateRoom:output_type -> room.v1.CreateRoomResponse
+	10, // 22: room.v1.RoomService.ListRooms:output_type -> room.v1.ListRoomsResponse
+	7,  // 23: room.v1.RoomService.GetRoom:output_type -> room.v1.GetRoomResponse
+	12, // 24: room.v1.RoomService.UpdateRoom:output_type -> room.v1.UpdateRoomResponse
+	14, // 25: room.v1.RoomService.DeleteRoom:output_type -> room.v1.DeleteRoomResponse
+	21, // [21:26] is the sub-list for method output_type
+	16, // [16:21] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_room_v1_room_proto_init() }
@@ -956,8 +1127,8 @@ func file_room_v1_room_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_room_v1_room_proto_rawDesc), len(file_room_v1_room_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   11,
+			NumEnums:      3,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

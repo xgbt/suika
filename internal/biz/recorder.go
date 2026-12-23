@@ -19,6 +19,8 @@ var (
 	ErrRoomInternal = errors.InternalServer(v1.ErrorReason_ERROR_REASON_INTERNAL.String(), "recorder internal error")
 	// ErrStreamTransient 标记 CDN 侧的瞬时故障（HTTP 404、连接被重置等），值得重新选择流地址后重试。
 	ErrStreamTransient = stderrors.New("recorder: transient stream error")
+	// ErrStorageUnavailable 标记录制目录所在本地存储不可写或空间耗尽。它属于终止性会话错误，不能按流中断重连。
+	ErrStorageUnavailable = stderrors.New("recorder: local storage unavailable")
 	// ErrRiskControl 标记 B 站风控拒绝（-352/412 等）。
 	ErrRiskControl = stderrors.New("recorder: risk control triggered")
 )
@@ -32,6 +34,7 @@ const (
 	monitorRedialDelay          = 10 * time.Second  // 弹幕连接重拨前的停顿
 	defaultOfflineConfirmDelay  = 3 * time.Second   // 下播确认相邻两次探测的间隔
 	defaultStableResetAfter     = 5 * time.Minute   // 泵送稳定录制超过该时长后重置重连预算
+	defaultDiskCheckInterval    = 15 * time.Second  // 录制目录所在文件系统的容量检查间隔
 )
 
 // 写入 JSONL 的弹幕事件类型。
@@ -159,6 +162,7 @@ type RecorderUsecase struct {
 	roomRegistry *RoomRegistry
 	opts         *RepoOptions
 	liveClient   LiveClient
+	storage      *StorageGuard
 
 	pollInterval          time.Duration   // 拉取房间状态的兜底轮询间隔
 	rec                   ReconnectPolicy // 断流决策树使用的重连配置
@@ -166,13 +170,15 @@ type RecorderUsecase struct {
 	monitorReconnectDelay time.Duration   // 监控连接重连前的停顿；测试中会调小。
 	offlineConfirmDelay   time.Duration   // 下播确认相邻两次探测的间隔；测试中会调小。
 	stableResetAfter      time.Duration   // 泵送稳定录制超过该时长后重置重连预算；测试中会调小。
+	diskCheckInterval     time.Duration   // 文件系统容量检查间隔；测试中会调小。
 }
 
-func NewRecorderUsecase(c *conf.Recorder, reg *RoomRegistry, opts *RepoOptions, lc LiveClient) *RecorderUsecase {
+func NewRecorderUsecase(c *conf.Recorder, reg *RoomRegistry, opts *RepoOptions, storage *StorageGuard, lc LiveClient) *RecorderUsecase {
 	uc := &RecorderUsecase{
 		roomRegistry: reg,
 		opts:         opts,
 		liveClient:   lc,
+		storage:      storage,
 		pollInterval: defaultRoomInfoPollInterval,
 		rec: ReconnectPolicy{
 			AutoReconnect:      true,
@@ -184,6 +190,7 @@ func NewRecorderUsecase(c *conf.Recorder, reg *RoomRegistry, opts *RepoOptions, 
 		monitorReconnectDelay: monitorRedialDelay,
 		offlineConfirmDelay:   defaultOfflineConfirmDelay,
 		stableResetAfter:      defaultStableResetAfter,
+		diskCheckInterval:     defaultDiskCheckInterval,
 	}
 	return uc
 }
@@ -194,14 +201,22 @@ func NewRecorderUsecase(c *conf.Recorder, reg *RoomRegistry, opts *RepoOptions, 
 // 随之优雅停止）；record_enabled 翻转不影响监控，只作为重评估信号送达监控
 // 协程，由其决定开始或停止录制。
 func (uc *RecorderUsecase) Run(ctx context.Context) error {
-	// 收尾上次运行遗留的合并工作，若失败则记录错误并继续运行。
-	if err := uc.opts.RecorderRepo.RecoverPending(ctx); err != nil {
+	// 先采样磁盘状态。空间不足或无法检查时禁止录制，也不强行重试遗留合并。
+	storage := uc.storage.Refresh(ctx)
+	if storage.Blocked() {
+		log.Warn("recorder: skip pending merge because storage is blocked", "state", storage.State.String(), "reason", storage.Message)
+	} else if err := uc.opts.RecorderRepo.RecoverPending(ctx); err != nil {
 		log.Error("recorder: recover pending merge", "err", err)
 	}
 
-	// 订阅 Room 注册表变更通知
+	// 订阅 Room 注册表与全局磁盘状态变更通知
 	wakeup, unsubscribe := uc.roomRegistry.Subscribe()
 	defer unsubscribe()
+	storageWakeup, unsubscribeStorage := uc.storage.Subscribe()
+	defer unsubscribeStorage()
+
+	diskTicker := time.NewTicker(uc.diskCheckInterval)
+	defer diskTicker.Stop()
 
 	// monitors 表示当前活跃的房间监控协程集合
 	monitors := make(map[int64]*monitorHandle)
@@ -228,13 +243,20 @@ func (uc *RecorderUsecase) Run(ctx context.Context) error {
 		log.Warn("recorder has no configured rooms, idling")
 	}
 
-	// 程序运行中, 如果收到 RoomRegistry 变更通知, 则重新触发 reconcile
+	// 程序运行中持续调和房间集合，并周期检查录制文件系统容量。
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
 		case <-wakeup:
 			uc.reconcile(ctx, monitors, &stopping)
+		case <-diskTicker.C:
+			uc.storage.Refresh(ctx)
+		case <-storageWakeup:
+			// 磁盘门控变化会影响所有房间的会话策略，逐个唤醒 monitor 重评估。
+			for _, monitor := range monitors {
+				monitor.notifyRecheck()
+			}
 		}
 	}
 }
@@ -277,7 +299,7 @@ func (uc *RecorderUsecase) reconcile(ctx context.Context, monitors map[int64]*mo
 		// 已存在房间监控状态变动，通过发送信号的方式, 让监控协程重新评估是否需要启动/停止录制会话。
 		if monitor.lastRecordEnabled != room.RecordEnabled {
 			monitor.lastRecordEnabled = room.RecordEnabled
-			monitor.notifyRoomChange()
+			monitor.notifyRecheck()
 		}
 	}
 }

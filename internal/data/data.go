@@ -21,6 +21,7 @@ import (
 var ProviderSet = wire.NewSet(
 	NewData,
 	NewRecorderRepo,
+	NewStorageRepo,
 	NewSessionStatsRepo,
 	NewLiveClient,
 	NewRoomRepo,
@@ -50,6 +51,10 @@ func NewPassportClient() biz.PassportClient {
 func NewRecorderRepo(d *Data, c *conf.Recorder) biz.RecorderRepo {
 	_ = d
 	return recorder.NewRecorderRepo(c)
+}
+
+func NewStorageRepo(c *conf.Recorder) biz.StorageRepo {
+	return recorder.NewStorageRepo(c)
 }
 
 func NewSessionStatsRepo(repo biz.RecorderRepo) biz.SessionStatsRepo {

@@ -1,10 +1,13 @@
 package recorder
 
 import (
+	"cmp"
 	"context"
+	stderrors "errors"
 	"fmt"
 	"io"
 	"os"
+	"syscall"
 	"time"
 
 	"suika/internal/biz"
@@ -18,7 +21,15 @@ import (
 // 取消。一个 Session（录制会话：一次连续直播，定义见 CONTEXT.md）在断流重连
 // 时会多次调用本方法（biz.RecorderUsecase.runRecordingLoop 是唯一调用方）；写入
 // 进度（sessionStats，见 stats.go）跨这些调用持久，不随重连重置。
-func (repo *recorderRepo) PumpSession(ctx context.Context, session *biz.RecordingSession, stream *biz.LiveStream, events <-chan *biz.DanmakuEvent) (*biz.RecordingResult, error) {
+func (repo *recorderRepo) PumpSession(ctx context.Context, session *biz.RecordingSession, stream *biz.LiveStream, events <-chan *biz.DanmakuEvent) (_ *biz.RecordingResult, err error) {
+	// 本地系统调用失败即存储故障；流错误以 %v 包装，不会带出 errno。
+	defer func() {
+		var errno syscall.Errno
+		if stderrors.As(err, &errno) {
+			err = fmt.Errorf("%w: %w", biz.ErrStorageUnavailable, err)
+		}
+	}()
+
 	// 检查直播流是否有效
 	if stream == nil || stream.Body == nil {
 		return nil, biz.ErrRoomInternal
@@ -45,10 +56,12 @@ func (repo *recorderRepo) PumpSession(ctx context.Context, session *biz.Recordin
 	stats.setCurrentFile("")
 
 	// 把 CDN 实际授予的清晰度记入 meta
-	updateMeta(layout.metaPath(), func(meta *sessionMeta) {
+	if err := updateMeta(layout.metaPath(), func(meta *sessionMeta) {
 		meta.Quality = qualityMeta(stream.Quality)
 		meta.Title = session.Title
-	})
+	}); err != nil {
+		return nil, err
+	}
 
 	state := newPumpState(session.RoomID, layout, fileHeader, stats)
 	tagCh := flv.ReadTags(ctx, stream.Body)
@@ -63,8 +76,7 @@ func (repo *recorderRepo) PumpSession(ctx context.Context, session *biz.Recordin
 		select {
 		// 上下文取消：录制开关关闭、停机或房间被删除
 		case <-ctx.Done():
-			state.stop()
-			return &state.result, ctx.Err()
+			return &state.result, cmp.Or(state.stop(), ctx.Err())
 
 		// 读取新的 FLV tag
 		case tagResult, ok := <-tagCh:
@@ -73,13 +85,14 @@ func (repo *recorderRepo) PumpSession(ctx context.Context, session *biz.Recordin
 			// 必须在这里收尾：关闭的通道会持续投递零值 TagResult，直接当
 			// 正常 tag 交给 handleTag 就会解引用 nil 的 *flv.Tag 而 panic。
 			if !ok {
-				state.stop()
-				return &state.result, ctx.Err()
+				return &state.result, cmp.Or(state.stop(), ctx.Err())
 			}
 
 			// 读取 tag 失败
 			if tagResult.Err != nil {
-				state.stop()
+				if err := state.stop(); err != nil {
+					return &state.result, err
+				}
 				// EOF 表示流干净结束
 				if tagResult.Err == io.EOF {
 					return &state.result, nil
@@ -105,8 +118,7 @@ func (repo *recorderRepo) PumpSession(ctx context.Context, session *biz.Recordin
 		// 健康检查
 		case <-health.C:
 			if err := state.health.check(state.result.BytesWritten, healthMaxFailRounds); err != nil {
-				state.closeSegment()
-				return &state.result, err
+				return &state.result, cmp.Or(state.closeSegment(), err)
 			}
 		}
 	}
@@ -163,8 +175,7 @@ func (s *pumpState) handleTag(tag *flv.Tag) error {
 	// 当前 tag 是块边界, 说明可以落盘当前缓冲块了
 	case s.guard.atBoundary(tag):
 		if err := s.flushBlock(); err != nil {
-			s.closeSegment()
-			return err
+			return cmp.Or(s.closeSegment(), err)
 		}
 	}
 
@@ -210,59 +221,65 @@ func (s *pumpState) openNewSegment() error {
 		return err
 	}
 
+	// 未登记到 meta 的分段不会参与合并，直接丢弃。
+	if err := appendSegmentMeta(s.layout.metaPath(), writer); err != nil {
+		_ = writer.close()
+		_ = os.Remove(writer.videoPath)
+		_ = os.Remove(writer.danmakuPath)
+		return err
+	}
+
 	s.writer = writer
 	s.result.Parts++
 	s.stats.setCurrentFile(writer.videoPath)
-
-	appendSegmentMeta(s.layout.metaPath(), writer)
 	log.Info("segment opened", "room", s.roomID, "part", writer.part, "file", writer.videoPath)
 	return nil
 }
 
-func (s *pumpState) closeSegment() {
+func (s *pumpState) closeSegment() error {
 	if s.writer == nil {
-		return
+		return nil
 	}
-	if err := s.writer.close(); err != nil {
-		log.Error("close segment failed", "room", s.roomID, "file", s.writer.videoPath, "err", err)
+	closeErr := s.writer.close()
+	if closeErr != nil {
+		log.Error("close segment failed", "room", s.roomID, "file", s.writer.videoPath, "err", closeErr)
 	}
-	finishSegmentMeta(s.layout.metaPath(), s.writer)
+	metaErr := finishSegmentMeta(s.layout.metaPath(), s.writer)
 	s.writer = nil
+	return stderrors.Join(closeErr, metaErr)
 }
 
 // stop 在流干净结束或调用方取消时收尾：尽力落盘在途缓冲块，然后关段。
-func (s *pumpState) stop() {
+func (s *pumpState) stop() error {
 	// 尝试落盘在途缓冲块，避免丢失数据。写失败时中断排空，但仍要往下走
 	// 到 closeSegment()：否则句柄不关、缓冲区不刷、meta 的收尾字段不写，
 	// 而这些恰恰是磁盘写满时最需要保住的东西。
+	var drainErr error
 	for _, tag := range s.guard.drain() {
-		if err := s.writeFLVTag(tag, false); err != nil {
-			log.Warn("drain pending block failed", "room", s.roomID, "err", err)
+		if drainErr = s.writeFLVTag(tag, false); drainErr != nil {
+			log.Warn("drain pending block failed", "room", s.roomID, "err", drainErr)
 			break
 		}
 	}
 
 	// 关闭当前分段，确保所有在途数据已落盘。
-	s.closeSegment()
+	return stderrors.Join(drainErr, s.closeSegment())
 }
 
 // rotateSegment 结束当前分段并立即开启新分段
 func (s *pumpState) rotateSegment() error {
 	// 先尝试落盘当前缓冲块，避免在途数据丢失。
 	if err := s.flushBlock(); err != nil {
-		s.closeSegment()
-		return err
+		return cmp.Or(s.closeSegment(), err)
 	}
 
 	// 关闭当前分段，确保所有在途数据已落盘。
-	s.closeSegment()
-
-	// 开启新分段，准备继续写入数据。
-	if err := s.openNewSegment(); err != nil {
+	if err := s.closeSegment(); err != nil {
 		return err
 	}
 
-	return nil
+	// 开启新分段，准备继续写入数据。
+	return s.openNewSegment()
 }
 
 func (s *pumpState) flushBlock() error {

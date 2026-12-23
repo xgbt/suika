@@ -1,6 +1,7 @@
 package recorder
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -31,14 +32,10 @@ type recorderRepo struct {
 }
 
 func NewRecorderRepo(c *conf.Recorder) biz.RecorderRepo {
-	r := &recorderRepo{
+	return &recorderRepo{
 		statsStore: newStatsStore(),
-		recordRoot: defaultRecordRoot,
+		recordRoot: cmp.Or(c.GetRecordRoot(), defaultRecordRoot),
 	}
-	if c != nil && c.GetRecordRoot() != "" {
-		r.recordRoot = c.GetRecordRoot()
-	}
-	return r
 }
 
 // PrepareSession 创建（或在重启后重新定位）会话目录和 meta.json。

@@ -26,6 +26,15 @@ type fakeSessionStatsRepo struct {
 	calls []int64
 }
 
+type fakeStorageRepo struct {
+	usage biz.StorageUsage
+	err   error
+}
+
+func (f *fakeStorageRepo) Usage(context.Context) (biz.StorageUsage, error) {
+	return f.usage, f.err
+}
+
 func (f *fakeSessionStatsRepo) Stats(_ context.Context, roomID int64) (*biz.SessionStats, error) {
 	f.calls = append(f.calls, roomID)
 	if err, ok := f.errs[roomID]; ok {
@@ -54,9 +63,11 @@ func newTestData(t *testing.T) *data.Data {
 // 在同一个 data 上再建一个 env 即模拟一次重启：RoomRegistry 只在构造时
 // 重新加载持久化的 Room。
 type roomEnv struct {
-	svc   *RoomService
-	reg   *biz.RoomRegistry
-	stats *fakeSessionStatsRepo
+	svc     *RoomService
+	reg     *biz.RoomRegistry
+	stats   *fakeSessionStatsRepo
+	storage *fakeStorageRepo
+	guard   *biz.StorageGuard
 }
 
 func newTestRoomEnv(t *testing.T, d *data.Data) *roomEnv {
@@ -67,8 +78,11 @@ func newTestRoomEnv(t *testing.T, d *data.Data) *roomEnv {
 		t.Fatalf("NewRoomRegistry() error = %v", err)
 	}
 	stats := &fakeSessionStatsRepo{}
-	uc := biz.NewRoomUsecase(&biz.RepoOptions{RoomRepo: repo, SessionStatsRepo: stats}, reg)
-	return &roomEnv{svc: NewRoomService(uc), reg: reg, stats: stats}
+	storage := &fakeStorageRepo{usage: biz.StorageUsage{TotalBytes: 1000, AvailableBytes: 100}}
+	guard := biz.NewStorageGuard(storage)
+	guard.Refresh(context.Background())
+	uc := biz.NewRoomUsecase(&biz.RepoOptions{RoomRepo: repo, SessionStatsRepo: stats}, reg, guard)
+	return &roomEnv{svc: NewRoomService(uc), reg: reg, stats: stats, storage: storage, guard: guard}
 }
 
 func TestRoomServiceCRUD(t *testing.T) {
@@ -296,6 +310,11 @@ func TestRoomServiceListRoomsMergesRuntime(t *testing.T) {
 	rooms := reply.GetRooms()
 	if len(rooms) != 5 {
 		t.Fatalf("ListRooms() rooms len = %d, want 5", len(rooms))
+	}
+	storage := reply.GetStorageStatus()
+	if storage.GetState() != v1.StorageState_STORAGE_STATE_READY || storage.GetTotalBytes() != 1000 ||
+		storage.GetAvailableBytes() != 100 || storage.GetAvailablePercent() != 10 || storage.GetCheckedAt() == nil {
+		t.Fatalf("ListRooms() storage_status = %+v, want ready at 10%%", storage)
 	}
 	if rooms[0].GetRoomId() != 1001 || rooms[0].GetStreamerName() != "live-room" || !rooms[0].GetRecordEnabled() {
 		t.Fatalf("ListRooms() first room = %+v, want room 1001 in room_id order", rooms[0])

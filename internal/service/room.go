@@ -84,7 +84,8 @@ func (s *RoomService) ListRooms(ctx context.Context, req *v1.ListRoomsRequest) (
 	}
 
 	response := &v1.ListRoomsResponse{
-		Rooms: make([]*v1.Room, 0, len(roomRuntimes)),
+		Rooms:         make([]*v1.Room, 0, len(roomRuntimes)),
+		StorageStatus: toStorageStatusDTO(s.uc.StorageStatus()),
 	}
 	if len(roomRuntimes) >= int(req.PageSize) {
 		response.NextPageToken = pageToken.Next(req).String()
@@ -94,6 +95,31 @@ func (s *RoomService) ListRooms(ctx context.Context, req *v1.ListRoomsRequest) (
 	}
 
 	return response, nil
+}
+
+func toStorageStatusDTO(snapshot biz.StorageSnapshot) *v1.RecorderStorageStatus {
+	var state v1.StorageState
+	switch snapshot.State {
+	case biz.StorageStateReady:
+		state = v1.StorageState_STORAGE_STATE_READY
+	case biz.StorageStateLowSpace:
+		state = v1.StorageState_STORAGE_STATE_LOW_SPACE
+	case biz.StorageStateUnavailable:
+		state = v1.StorageState_STORAGE_STATE_UNAVAILABLE
+	default:
+		state = v1.StorageState_STORAGE_STATE_UNSPECIFIED
+	}
+	status := &v1.RecorderStorageStatus{
+		State:            state,
+		TotalBytes:       int64(snapshot.TotalBytes),
+		AvailableBytes:   int64(snapshot.AvailableBytes),
+		AvailablePercent: snapshot.AvailablePercent,
+		Message:          snapshot.Message,
+	}
+	if !snapshot.CheckedAt.IsZero() {
+		status.CheckedAt = timestamppb.New(snapshot.CheckedAt)
+	}
+	return status
 }
 
 func (s *RoomService) UpdateRoom(ctx context.Context, req *v1.UpdateRoomRequest) (*v1.UpdateRoomResponse, error) {

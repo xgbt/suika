@@ -1,6 +1,7 @@
 package recorder
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io/fs"
@@ -75,6 +76,25 @@ func TestMergeSessionFilesRebasesResetTimestamps(t *testing.T) {
 		if tags[i].Timestamp < tags[i-1].Timestamp {
 			t.Fatalf("timestamps not monotonic at tag %d: %d < %d", i, tags[i].Timestamp, tags[i-1].Timestamp)
 		}
+	}
+}
+
+// 分段末尾的残缺标签不能让合并永久失败。
+func TestMergeSessionFilesDropsTruncatedTail(t *testing.T) {
+	_, videoSeq, audioSeq := testInitTags()
+	key := &flv.Tag{Type: flv.TagVideo, Timestamp: 0, Data: []byte{0x17, 0x01, 0, 0, 0, 0xAA}}
+	full := buildFLVStream(t, videoSeq, audioSeq, key)
+	tail := key.AppendTo(nil)
+
+	// 依次截在尾部长度字段、载荷中间、载荷之前、标签头中间。
+	for _, cut := range []int{len(tail) - 2, 14, 11, 5} {
+		lay := sessionLayout{dir: t.TempDir(), base: "base"}
+		segs := writeSegments(t, lay, append(bytes.Clone(full), tail[:cut]...))
+		if _, _, err := MergeSessionFiles(context.Background(), lay, segs); err != nil {
+			t.Fatalf("cut=%d: MergeSessionFiles: %v", cut, err)
+		}
+		_, tags := readSegmentTags(t, lay.mergedVideoPath())
+		assertTagsEqual(t, tags, []*flv.Tag{videoSeq, audioSeq, key})
 	}
 }
 

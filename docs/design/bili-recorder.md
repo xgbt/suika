@@ -15,6 +15,7 @@ Session policy / Reconcile）。
   常驻弹幕 WS + 轮询兜底）
   → 检测到开播：拉取原画 FLV 流直接落盘 + 同步录制全部弹幕事件（JSONL）
   → 录制中：断流自动重连（独立 CDN 瞬态预算）、按关键帧定时切段、健康巡检
+  → 全局磁盘保护：record_root 可用空间 ≤5% 时阻止新会话并停止当前会话
   → 下播/收尾：meta.json 定稿，所有分段合并为单个 FLV（纯 Go，无外部工具），删除源分段
   → 文件落本地磁盘（record_root，默认 ./recordings）
   → 房间 CRUD + 运行状态 API：RoomService（HTTP/gRPC）
@@ -23,7 +24,9 @@ Session policy / Reconcile）。
 
 明确不做：弹幕合并进视频、切片、上传、转码、外部通知、标题过滤
 （无条件全录）、录像自动删除、录制的手动起止（房间增删改查已由 CRUD
-API 提供，见 §8）、历史查询 API（磁盘上的 meta.json 即历史）。
+API 提供，见 §8）、历史查询 API（磁盘上的 meta.json 即历史）。自动清理、
+单房间配额和手动绕过磁盘门控也不在范围内；完整边界见
+`docs/design/disk-space-guard.md`。
 
 ---
 
@@ -54,6 +57,7 @@ api/room/v1/
                          Room（room_id / record_enabled + OUTPUT_ONLY 运行时字段）/
                          LiveStatus / RecordStatus /
                          ListRoomsRequest（分页 + 四个 optional 查询字段）
+                         RecorderStorageStatus / StorageState（全局磁盘快照）
   error_reason.proto     ErrorReason 枚举（ERROR_REASON_INTERNAL /
                          ERROR_REASON_NOT_FOUND / ERROR_REASON_INVALID_ARGUMENT /
                          ERROR_REASON_ALREADY_EXISTS）
@@ -91,7 +95,8 @@ internal/biz/
                          事件类型常量（EventDanmaku / EventGift / EventSuperChat /
                          EventGuard / EventEntryEffect）、默认值常量
                          类型化错误：ErrRoomInternal（errors.InternalServer + reason 枚举）
-                         哨兵错误：ErrStreamTransient / ErrRiskControl（供决策树分类）
+                         哨兵错误：ErrStreamTransient / ErrStorageUnavailable /
+                         ErrRiskControl（供决策树分类）
                          三条反向依赖缝（声明在 biz）：
                            RecorderRepo（内嵌 SessionStatsRepo）—— 存储缝
                            LiveClient —— 外部平台缝
@@ -108,10 +113,14 @@ internal/biz/
                          probeLive（下播确认）、cdnBackoff
   recorder_session_policy.go  sessionPolicy：会话启停决策矩阵（电平触发，
                          ADR-0001/0002）——阶段 idle / running / finishing、
-                         record_enabled 门控与收尾后续录规则；输入为
-                         OnRoomInfo / OnRecordEnabled / OnSessionFinished，
+                         record_enabled + 全局存储门控与收尾后续录规则；输入为
+                         OnRoomInfo / OnGates /
+                         OnSessionFinished，
                          runMonitorConnection 只投递输入并执行其
                          Start / Stop / None 决策
+  storage_guard.go       StorageRepo 接口、StorageUsage / StorageSnapshot、
+                         StorageGuard：5% 阈值、失败关闭、15s 采样与状态
+                         变化订阅；录制会话和 Room API 共用同一个实例
   account.go             AccountUsecase + CredentialRepo / PassportClient 缝
                          声明（biz 持有接口，data 实现）：扫码登录（轮询确认
                          才持久化凭据）、账号状态核验（平台不可达不误报登出、
@@ -365,7 +374,7 @@ App.Run
   `currSession.cancel()`。轮询失败只 warn + NoteError（ctx 取消引起的失败
   除外——属停机/删房间的正常路径），不重置定时器之外的任何状态。
 - roomChange 重评估信号（监督循环在 record_enabled 翻转时投递）：重读注册表
-  最新开关，投递该房间 sessionPolicy 的 `OnRecordEnabled`——关闭录制
+  最新开关，投递该房间 sessionPolicy 的 `OnGates`——关闭录制
   且在录 → Stop（取消活跃会话）；开启录制且最新房态在播 → Start；其余 None。
   场次结束事件同样经 `OnSessionFinished` 决策（收尾中仍在播 → 恢复录制）。
   仅名称/标题变更不触发重评估。
@@ -595,9 +604,11 @@ HTTP body（原始字节，LiveClient 打开）
 sequence header，新 part 不可播）；纯 Go 落盘还换来抗崩溃（FLV 无 moov
 问题，进程猝死文件仍有效）与零外部依赖（收尾合并同样是纯 Go，见 §4.6）。
 
-写失败（磁盘满/权限）：记 meta errors，中止泵送，错误不带
-`ErrStreamTransient` 标记 → 决策树按普通中断处理；重连后开新段大概率
-再次失败，耗尽预算后场次收尾为 ERROR，已写文件保留，下次开播自然恢复。
+写失败（磁盘满/权限/I/O）：data 层把本地持久化错误包装为
+`ErrStorageUnavailable`；FLV `Close` / `Flush` 错误也向调用方传播。决策树
+看到该错误立即结束会话，不探测房态、不重新拉流；收尾照常尝试合并，失败则保留已写
+分段并把 meta 记为 `partial`。实际写失败与 5% 水位
+互补：后者提前预防，前者兜住检查间隔内的突发失败。
 
 ### 4.4 弹幕录制（与检测复用同一条 WS）
 
@@ -643,6 +654,8 @@ unix 毫秒），缺失或非正数视为未知而省略。发送时刻比接收
   └─ 成功 → session.Quality = 实际档位 → registry.SetStreamQuality 登记
       → repo.PumpSession 泵送
 泵送返回（EOF / 读错误 / 巡检中止 / 写失败 / ctx 取消）
+  ├─ ErrStorageUnavailable → 记 lastError、立即返回
+  │    （不探测、不重连）
   ├─ ctx 已取消 → 返回（停机路径）
   ├─ 稳定录制预算重置：本腿录制时长 ≥ stableResetAfter（5 分钟）
   │   且写入过内容 → 重连次数、CDN 预算与退避档位回到初始值
@@ -671,14 +684,14 @@ unix 毫秒），缺失或非正数视为未知而省略。发送时刻比接收
 
 ### 4.6 场次收尾与合并（repo.FinishSession）
 
-1. meta.json：`status = merging`、写 `end_time`、刷新 title 与 quality，
-   随即落盘（崩溃安全：合并结果之后持久化）。meta 不存在视为无录制内容，
-   直接 noop 成功。
+1. meta.json：写 `end_time`、刷新 title 与 quality，先置
+   `status = merging` 并落盘（崩溃安全：合并结果之后持久化）。meta 不存在
+   视为无录制内容，直接 noop 成功。
 2. `finalizeSession` 把整场会话的分段合并为单个文件（纯 Go，无任何外部
    工具）：
 
-   - 会话收尾总是执行合并：`recorder.merge_enabled` 已废弃且被忽略
-     （`internal/data/data.go` 启动时告警），不存在保留散装分段的分支。
+   - 会话收尾总是执行合并：`recorder.merge_enabled`
+     已废弃且被忽略（`internal/data/data.go` 启动时告警）。
    - `MergeSessionFiles` 将全部 `_partN.flv` 合并
      为 `{base}.flv`，弹幕 JSONL 按 part 顺序拼接为 `{base}.danmu.jsonl`。
      FLV 合并规则：
@@ -715,8 +728,9 @@ unix 毫秒），缺失或非正数视为未知而省略。发送时刻比接收
 
 ### 4.7 启动补跑（repo.RecoverPending）
 
-`Run` 的第一步（错误只记日志不致命）：glob
-`<record_root>/*/*/*.meta.json`，逐文件处理：
+`Run` 先刷新 `StorageGuard`。磁盘阻塞或无法检查时跳过本轮补跑（避免继续
+消耗最后的安全空间）；解除阻塞后沿用以下逻辑，错误只记日志不致命。
+glob `<record_root>/*/*/*.meta.json`，逐文件处理：
 
 | meta.status | 动作 |
 |---|---|
@@ -927,6 +941,8 @@ SQLITE_BUSY。source 的路径校验规则（`sqliteFilePath`）：
 | 下播确认轮数 / 间隔 | 3（`offlineConfirmRounds`）/ 3s（`defaultOfflineConfirmDelay`） | biz `recorder_session.go` |
 | 下播确认探测上限（含失败）`probeMaxAttempts` | 6 | biz `recorder_session.go` |
 | 稳定录制预算重置阈值 `defaultStableResetAfter` | 5 分钟 | biz `recorder.go` |
+| 磁盘空间采样间隔 `defaultDiskCheckInterval` | 15s | biz `recorder.go` |
+| 磁盘停止阈值 `diskStopReservePercent` | 文件系统总容量的 5% | biz `storage_guard.go` |
 | 监控重建（重拨）间隔 `monitorRedialDelay` | 10s | biz `recorder.go` |
 | FinishSession 脱离 grace `finishGracePeriod` | 30s | biz `recorder_session.go` |
 | 分段时长上限 `maxSegmentDuration` | 120 分钟 | data/recorder `segment.go`（`var`，仅供测试缩小） |
@@ -1014,6 +1030,10 @@ ErrRoomInvalidArgument。
 
 **ListRooms 细则**：
 
+- 响应携带只读全局 `storage_status`（`state` / `total_bytes` /
+  `available_bytes` / `available_percent` / `message` / `checked_at`），
+  来自与录制器共享的 `StorageGuard` 快照；`state` 为 `READY`、
+  `LOW_SPACE` 或 `UNAVAILABLE`，后两者都表示录制被阻塞。
 - 查询不走 AIP filter 字符串，而是请求体里的四个 optional 字段：
   `room_id`（int64）/ `record_enabled`（bool）/ `streamer_name`（string）/
   `room_title`（string），均为**等值匹配**（AND 组合，未设置即不过滤）。
@@ -1115,12 +1135,13 @@ account.proto 手工对齐（`web/src/api/auth.ts`），改 proto 时需同步�
 | 风控 -352/412/403/429 | 刷 WBI+buvid 重试一次 → getDanmuInfo 再降级 getConf → 失败则房间冷却 5/10/20min（§5） |
 | 进程崩溃/重启 | FLV 保留至最后完整 tag；重启后 WS 重连重查房态，在播则续录，part 目录扫描续号，meta 原子写无半更新；RecoverPending 补合并 |
 | 优雅停机（SIGTERM） | §3.5：FLV 已有效 → meta 标 merging（30s grace）→ 合并遗留下次补跑；Stop 等待上限 45s |
-| 磁盘写失败 | 中止泵送，保留已写文件，meta 记 errors；重连大概率再失败，耗尽预算后房间状态 ERROR，下次开播自然恢复（无重试风暴） |
+| 磁盘可用空间 ≤5% | 全局 StorageGuard 阻塞：停止当前所有会话、阻止新会话（自动与未来手动入口共用门控）、跳过启动补跑；页面显示全局警告。空间 >5% 后已启用的直播房间恢复录制（§4.5、`disk-space-guard.md`） |
+| 磁盘写失败 | data 包装为 `ErrStorageUnavailable`；中止泵送并保留已写文件，不探测、不重连；收尾合并失败时 meta 记 partial/errors；房间记录 lastError |
 | 合并失败（分段损坏/缺失） | 不删源分段，meta 记 merge 错误、置 partial，下次启动经 RecoverPending 重试 |
 | 同一场直播内关闭再开启录制 | PrepareSession 先把上一轮合并产物归档回带编号分段（§4.6.1），续录是追加而非覆盖 |
 | cookie 过期 | 拉流降档（qn 自动降档 + meta 记录 + warn 日志）；运维动作：Web 重新扫码登录（热替换即时生效，§7.3） |
 | WS 假死（半开连接） | 90s 读超时强制重连；兜底轮询（600s±10%）保底发现开播 |
-| 多主播同时开播 | 各房间录制会话直接并行运行，无并发上限（`max_concurrent` 配置已移除） |
+| 多主播同时开播 | 各房间录制会话直接并行运行，无并发上限（`max_concurrent` 配置已移除）；所有房间共享同一个文件系统 5% 门控 |
 | recorder 配置缺失/rooms 表为空 | NewData/NewRecorderRepo/NewRecorderUsecase 均容忍 nil recorder conf；rooms 表空 → Run 记 warn 空转但对后续变更保持响应；经 CRUD 加房后立即开始监控（§8.1） |
 | data.database.source 缺失或非法 | NewData 启动失败：source 非空且通过路径校验（§7.1）；sqlite 打不开同样启动失败 |
 | 录制中关闭房间的录制 | 优雅停止会话：关 FLV、刷弹幕、finalize meta、合并跑完（30s grace），监控保留；再开启录制时若在播立即恢复录制（§8.1） |
@@ -1144,7 +1165,7 @@ B 站 HTTP 测试通过 `httptest` 本地回环服务验证。
 |---|---|---|
 | biz | `recorder_test.go`（24） | repo + LiveClient 全脚本化 fake（队列式返回、末条粘滞）；决策树各分支：下播停录、在播重连、预算耗尽保内容、auto_reconnect=false、CDN 瞬态独立预算、OpenLiveStream/复查失败终止、拉流瞬时失败复查已下播静默收尾（不记错误）/仍在播按预算重试/复查失败终止、复查因 ctx 取消失败静默收尾（不记错误）、ctx 取消即停、nil/覆盖配置、抖动区间；下线多次确认（单次下播探测不结束场次、在播单次即成立、持续失败耗尽 6 次记错误）、稳定录制重置预算；监控集成（未开播取消活动场次、record_enabled 门控、兜底轮询、初始探测失败、停止中再开启录制收尾后续录、Run 监督循环对注册表增删的实时 reconcile）；`cdnBackoffBase`/`monitorReconnectDelay`/`offlineConfirmDelay`/`stableResetAfter` 字段供测试压缩时延 |
 | biz | `room_test.go`（10） | fakeRoomRepo 脚本化：NewRoomRegistry 全量加载（room_id 序）、nil repo 空 registry、加载失败即启动错误；registry Add/Update/Remove 实时同步与合并式变更通知（含退订）、RoomUsecase CRUD 落库后同步 registry（持久化失败不回写）；ApplyRoomInfo 覆盖主播名/标题并经 UpdateRoom 写回（二次上报再覆盖）、写回失败只降级内存仍更新；fakeStatsRepo；ListRoomRuntimes 合并状态与 stats；RoomUsecase 参数校验与 repo 错误透传 |
-| biz | `recorder_session_policy_test.go`（4） | 决策矩阵逐行覆盖（`.scratch/session-policy/spec.md`）：`OnRoomInfo` / `OnRecordEnabled` / `OnSessionFinished` 三种输入 × 阶段（idle / running / finishing）转移，以及 `TestSessionPolicyPreservedQuirks` 锁定的三条保留行为（收尾中开启录制即便流已死也恢复、恢复用最新的房态信息、收尾中关闭录制则抑制恢复）（ADR-0001/0002） |
+| biz | `recorder_session_policy_test.go`（4） | 决策矩阵逐行覆盖（`.scratch/session-policy/spec.md`）：`OnRoomInfo` / `OnGates` / `OnSessionFinished` 三种输入 × 阶段（idle / running / finishing）转移，以及 `TestSessionPolicyPreservedQuirks` 锁定的三条保留行为（收尾中开启录制即便流已死也恢复、恢复用最新的房态信息、收尾中关闭录制则抑制恢复）（ADR-0001/0002） |
 | biz | `account_test.go`（5） | fake PassportClient + CredentialRepo 脚本化：轮询确认才持久化凭据、未确认状态不落库、参数校验、账号状态（无凭据=已登出）、本地登出 |
 | service | `room_test.go`（7） | 真 sqlite 端到端：`t.TempDir()` 临时 db 文件 + `data.NewData`，按 wireApp 同款链路搭 roomEnv；CRUD 全流程（建/取/删、时间戳回填、响应运行时字段默认值）、分页翻页、optional 查询字段、运行时状态合并、校验（0/负 room_id、重复创建 409、坏 page_token、拒绝 streamer_name 的 update_mask）、平台刷新回填 streamer_name（重建第二套 env 模拟重启验证 registry 重载）；toRoomDTO 枚举映射 |
 | service | `account_test.go`（5） | 真 sqlite 端到端：QR 登录创建/轮询全流程、凭据跨重启持久化、空 qrcode_key 校验、过期凭据的状态行为、平台错误传播（503） |

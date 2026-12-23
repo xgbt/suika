@@ -298,6 +298,36 @@ components:
                         $ref: '#/components/schemas/room.v1.Room'
                 nextPageToken:
                     type: string
+                storageStatus:
+                    readOnly: true
+                    allOf:
+                        - $ref: '#/components/schemas/room.v1.RecorderStorageStatus'
+                    description: 全局磁盘保护状态；与房间列表一同刷新。
+        room.v1.RecorderStorageStatus:
+            type: object
+            properties:
+                state:
+                    readOnly: true
+                    type: integer
+                    format: enum
+                totalBytes:
+                    readOnly: true
+                    type: string
+                availableBytes:
+                    readOnly: true
+                    type: string
+                availablePercent:
+                    readOnly: true
+                    type: number
+                    format: double
+                message:
+                    readOnly: true
+                    type: string
+                checkedAt:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: RecorderStorageStatus 是录制目录所在文件系统的全局状态快照。
         room.v1.Room:
             type: object
             properties:

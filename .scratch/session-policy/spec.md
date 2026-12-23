@@ -73,6 +73,8 @@ Collapse the four copies into one stateful **session policy** module. The Monito
 - **Vocabulary decision**: "reconcile" remains reserved for the supervisor loop's monitor-set reconciliation; the session level is "policy" (recorded in the domain glossary and ADR-0001).
 - **No change** to the RoomRegistry, the room CRUD path, the record loop's stream-drop decision tree, session storage, or any API/proto/web surface.
 
+- **Storage gate** (`docs/design/disk-space-guard.md`): `shouldRecord` additionally requires `storage_allowed`. The `record_enabled flipped` event and storage changes share one input (`OnGates`), so every "record_enabled on/off" cell above reads as "both gates open / either gate closed".
+
 ## Testing Decisions
 
 - **What makes a good test here**: test external behaviour — the decision produced by an event sequence — never internal field layout. The policy module is deterministic, so its tests are pure table-driven sequences with no goroutines, no wall-clock waits, and no fakes at all.

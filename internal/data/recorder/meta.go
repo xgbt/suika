@@ -88,23 +88,20 @@ func saveMeta(path string, meta *sessionMeta) error {
 	})
 }
 
-// updateMeta 读改写 meta.json，失败只记日志。
-func updateMeta(metaPath string, fn func(*sessionMeta)) {
+// updateMeta 读改写 meta.json，并把读取或写回错误返回给调用方。
+func updateMeta(metaPath string, fn func(*sessionMeta)) error {
 	meta, err := loadMeta(metaPath)
 	if err != nil {
-		return
+		return err
 	}
 
 	fn(meta)
-
-	if err := saveMeta(metaPath, meta); err != nil {
-		log.Error("save meta failed", "path", metaPath, "err", err)
-	}
+	return saveMeta(metaPath, meta)
 }
 
 // appendSegmentMeta 追加一条分段记录到 meta.json。
-func appendSegmentMeta(metaPath string, writer *segmentWriter) {
-	updateMeta(metaPath, func(meta *sessionMeta) {
+func appendSegmentMeta(metaPath string, writer *segmentWriter) error {
+	return updateMeta(metaPath, func(meta *sessionMeta) {
 		meta.Segments = append(meta.Segments, segmentMeta{
 			Part:      writer.part,
 			Video:     filepath.Base(writer.videoPath),
@@ -115,8 +112,8 @@ func appendSegmentMeta(metaPath string, writer *segmentWriter) {
 }
 
 // finishSegmentMeta 回填指定分段的收尾字段（结束时间、时间戳、字节数）。
-func finishSegmentMeta(metaPath string, writer *segmentWriter) {
-	updateMeta(metaPath, func(meta *sessionMeta) {
+func finishSegmentMeta(metaPath string, writer *segmentWriter) error {
+	return updateMeta(metaPath, func(meta *sessionMeta) {
 		for i := range meta.Segments {
 			s := &meta.Segments[i]
 			if s.Part != writer.part {
@@ -132,11 +129,14 @@ func finishSegmentMeta(metaPath string, writer *segmentWriter) {
 
 // appendMetaError 追加一条错误记录到 meta.json。
 func appendMetaError(metaPath, stage string, err error) {
-	updateMeta(metaPath, func(meta *sessionMeta) {
+	saveErr := updateMeta(metaPath, func(meta *sessionMeta) {
 		meta.Errors = append(meta.Errors, errorMeta{
 			Ts:    time.Now().Unix(),
 			Stage: stage,
 			Msg:   err.Error(),
 		})
 	})
+	if saveErr != nil {
+		log.Error("save meta failed", "path", metaPath, "err", saveErr)
+	}
 }

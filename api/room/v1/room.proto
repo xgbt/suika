@@ -77,6 +77,18 @@ enum RecordStatus {
   RECORD_STATUS_MERGING = 5;
 }
 
+// StorageState 表示录制目录所在文件系统的全局空间状态。
+enum StorageState {
+  // 未指定。
+  STORAGE_STATE_UNSPECIFIED = 0;
+  // 可用空间高于 5%，允许录制。
+  STORAGE_STATE_READY = 1;
+  // 可用空间不足或等于 5%，录制已阻塞。
+  STORAGE_STATE_LOW_SPACE = 2;
+  // 尚未检查或检查失败，按阻塞处理。
+  STORAGE_STATE_UNAVAILABLE = 3;
+}
+
 message Room {
   int64 room_id = 1;
   bool record_enabled = 3;
@@ -120,9 +132,21 @@ message ListRoomsRequest {
   optional string room_title = 7;
 }
 
+// RecorderStorageStatus 是录制目录所在文件系统的全局状态快照。
+message RecorderStorageStatus {
+  StorageState state = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 total_bytes = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 available_bytes = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  double available_percent = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string message = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp checked_at = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
 message ListRoomsResponse {
   repeated Room rooms = 1;
   string next_page_token = 2;
+  // 全局磁盘保护状态；与房间列表一同刷新。
+  RecorderStorageStatus storage_status = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message UpdateRoomRequest {

@@ -9,6 +9,7 @@
 | Account | `account.go` | B 站账号扫码登录、登录态核验、登出 |
 | Room / Registry | `room.go`、`room_registry.go` | 房间 CRUD（落库）+ 内存运行时注册表 |
 | Recorder | `recorder*.go` | 录制守护进程：监控开播、录制、断流重连、收尾合并 |
+| Storage Guard | `storage_guard.go` | 录制文件系统 5% 全局门控与状态快照 |
 
 ## 依赖注入：RepoOptions 聚合
 
@@ -23,6 +24,8 @@ type RepoOptions struct {
 	CredentialRepo   CredentialRepo
 }
 ```
+
+`StorageRepo` 不放进 usecase 共享的 `RepoOptions`：它只由全局 `StorageGuard` 消费，由 Wire 直接注入 `NewStorageGuard`。
 
 - 新增 repo：先在 `biz` 声明接口、在 `data` 实现并注册到 `data.ProviderSet`，
   再给 `RepoOptions` 加一个字段即可，usecase 构造签名不变。
@@ -183,10 +186,10 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A["runMonitorConnection 初始化<br/>· 弹幕 WS（开播检测主通道）<br/>· 兜底轮询定时器（带抖动）<br/>· newSessionPolicy(recordEnabled)<br/>· probeRoomInfo 首次探测"] --> SEL{"select 等待事件"}
+    A["runMonitorConnection 初始化<br/>· 弹幕 WS（开播检测主通道）<br/>· 兜底轮询定时器（带抖动）<br/>· newSessionPolicy(recordEnabled, storageAllowed)<br/>· probeRoomInfo 首次探测"] --> SEL{"select 等待事件"}
 
     SEL -->|"弹幕 RoomStateUpdates<br/>或 轮询定时器到期"| E1["roomInfoArrived<br/>registry.ApplyRoomInfo<br/>+ policy.OnRoomInfo"]
-    SEL -->|"roomChange<br/>（后台改了 RecordEnabled）"| E2["重读 registry.Room<br/>policy.OnRecordEnabled"]
+    SEL -->|"recheck<br/>（录制开关或磁盘门控变化）"| E2["重读两个门控<br/>policy.OnGates"]
     SEL -->|"currSession.done"| E3["policy.OnSessionFinished"]
     SEL -->|"ctx.Done"| X["若有 currSession：<br/>cancel 并等待 done → 返回"]
 

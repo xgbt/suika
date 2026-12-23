@@ -14,6 +14,7 @@ type RepoOptions struct {
 
 var ProviderSet = wire.NewSet(
 	wire.Struct(new(RepoOptions), "*"),
+	NewStorageGuard,
 	NewRoomRegistry,
 	NewRecorderUsecase,
 	NewRoomUsecase,
